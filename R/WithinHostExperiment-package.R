@@ -8,11 +8,15 @@
 #'
 #' The package fills an infrastructure gap between upstream variant
 #' callers (iVar, LoFreq, Freebayes) and downstream transmission
-#' bottleneck workflows. Its core contribution is replicate-aware,
-#' uncertainty-preserving quality control -- variants are flagged
-#' rather than deleted, preserving full provenance for reproducible
-#' analysis. Standardised export functions provide interoperability
-#' with tools such as ViralBottleneck.
+#' bottleneck workflows. Its core contribution is replicate-aware
+#' quality control in which variants are flagged rather than deleted
+#' and every step is logged, so that an analysis can be repeated under
+#' other thresholds. The agreement of technical replicates can be
+#' judged by a fixed tolerance or against a sampling model that allows
+#' for read depth, overdispersion between libraries and the caller's
+#' detection limit. Export functions write the frequencies of a
+#' transmission pair for bottleneck estimation, and coercions give
+#' \code{VRanges} and data frames for other packages.
 #'
 #' @section Key function groups:
 #' \describe{
@@ -24,6 +28,11 @@
 #'     \code{\link{ISNVFilter}} (configure thresholds),
 #'     \code{\link{flagISNV}} (apply standard QC),
 #'     \code{\link{flagReplicateDiscordance}} (replicate-aware QC),
+#'     \code{\link{ConcordanceRule}} (how replicates must agree: a fixed
+#'     tolerance, or a test against a sampling model),
+#'     \code{\link{calcReplicateConcordance}} (that test, as a table),
+#'     \code{\link{estimateOverdispersion}} (the overdispersion the test
+#'     uses),
 #'     \code{\link{flagPrimerSites}} (amplicon primer masking),
 #'     \code{\link{qcSummary}} (QC report),
 #'     \code{\link{passedISNV}} (extract clean subset)
@@ -149,13 +158,15 @@
 #' @section Design philosophy:
 #' \enumerate{
 #'   \item \strong{Flag, don't delete.} QC functions mark variants in
-#'     the \code{qcPass} assay rather than removing rows, preserving
-#'     uncertainty and enabling re-analysis with different thresholds.
+#'     the \code{qcPass} assay rather than removing rows, keeping every
+#'     call and enabling re-analysis with different thresholds.
 #'   \item \strong{Replicate-aware.} Technical replicate concordance
-#'     is a first-class QC criterion, not a post-hoc check.
-#'   \item \strong{Interoperable, don't reinvent.} The package
-#'     provides standardised export functions compatible with existing
-#'     downstream tools rather than reimplementing their methods.
+#'     is a QC criterion of its own, judged by a fixed tolerance or
+#'     against a sampling model.
+#'   \item \strong{Interoperable, don't reinvent.} Calls convert to
+#'     \code{VRanges} and data frames, and the frequencies of a pair are
+#'     written out for dedicated bottleneck tools; the estimators the
+#'     package carries itself are a convenience beside them.
 #'   \item \strong{Bioconductor-native.} Built on
 #'     \code{RangedSummarizedExperiment}, interoperable via
 #'     \code{VRanges} coercion.
