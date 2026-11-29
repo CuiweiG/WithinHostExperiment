@@ -319,7 +319,7 @@ test_that("an ISNVFilter takes either kind of rule and shows it", {
     expect_output(show(f), paste0(
         "replicateConc: method betabinom, alpha 0.05, overdispersion ",
         "0.003, detectionLimit 0.03, requireBothDetected FALSE"))
-    ## the fixed rule prints as it did
+    ## a fixed rule prints its tolerance and requireBothDetected
     expect_output(show(ISNVFilter(replicateConc = ConcordanceRule(0.1))),
                   "replicateConc: freqTolerance 0.1, requireBothDetected TRUE")
 })
@@ -641,7 +641,7 @@ test_that("the robust estimate does not count unrelated replicates as dispersion
         format(signif(rob$overdispersion, 4))))
     tab <- calcReplicateConcordance(whe)
     expect_equal(unique(tab$overdispersion), rob$overdispersion)
-    ## with the inflated estimate nothing would stand out
+    ## with the inflated estimate fewer sites stand out
     n_rob <- sum(tab$fdr <= 0.05)
     n_lik <- sum(calcReplicateConcordance(whe,
         overdispersion = lik$overdispersion)$fdr <= 0.05)
@@ -715,7 +715,7 @@ test_that("flagReplicateDiscordance() flags by the model and logs what it used",
     expect_identical(log$value, c("betabinom", "0.05", "0.002", "none", "TRUE"))
     expect_identical(log$n_flagged, c(6L, 0L, 0L, 0L, 0L))
     expect_identical(log$n_passed, rep(26L, 5))
-    ## the fixed rule is untouched by the new arguments
+    ## the fixed rule logs only freqTolerance and requireBothDetected
     fixed <- flagReplicateDiscordance(whe, freqTolerance = 0.05)
     expect_identical(qcLog(fixed)$parameter,
                      c("freqTolerance", "requireBothDetected"))
@@ -723,7 +723,7 @@ test_that("flagReplicateDiscordance() flags by the model and logs what it used",
                      c("0.05", "TRUE"))
 })
 
-test_that("a site one replicate did not call fails, is tested, or is left, as asked", {
+test_that("a site called by one replicate fails, is tested or is left unflagged", {
     whe <- .conc_fixture()
     pos <- BiocGenerics::start(SummarizedExperiment::rowRanges(whe))
     flagged <- function(...) {
@@ -745,7 +745,7 @@ test_that("a site one replicate did not call fails, is tested, or is left, as as
     expect_identical(left, c(198L, 456L))
 })
 
-test_that("flagISNV() applies a sampling rule as the function does", {
+test_that("flagISNV() applies a sampling rule as flagReplicateDiscordance() does", {
     whe <- .conc_fixture()
     rule <- ConcordanceRule(method = "betabinom", overdispersion = 0.002)
     got <- flagISNV(whe, ISNVFilter(replicateConc = rule))

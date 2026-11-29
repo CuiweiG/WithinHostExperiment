@@ -145,7 +145,7 @@ they are kept as they are rather than replaced by a new generator.
 | `measure_scaling.R` | no | Times import and the replicate tests on simulated call sets of increasing size |
 | `check_against_rmutil.R` | no | Compares the beta-binomial probabilities and p-values of the test with the CRAN package rmutil, which the package does not otherwise use |
 | `plot_concordance_benchmark.R` | no | Draws the figures in `concordance_benchmark/figures/` from the tables the three scripts above record |
-| `write_benchmark_notes.R` | no | Fills `concordance_benchmark/benchmark_results.md` from those tables, so that no number in it is typed |
+| `write_benchmark_notes.R` | no | Fills `concordance_benchmark/benchmark_results.md` from those tables |
 | `concordance_benchmark/` | no | What the benchmark recorded: the results, the tables and session records behind them in `benchmark_values/`, and the figures |
 
 The entries marked "no" are excluded by `.Rbuildignore` and exist only
@@ -172,9 +172,9 @@ threshold, the nominal proportion and the replicate of each table, to
 `dilution_controls/design.csv` after checking that the marker
 frequencies fall in the order the nominal proportions give. The MIT
 licence of that repository is kept beside the tables, in
-`real_data/LICENSE-BrookeLab.txt`. The other
-two tables are the N gene cycle thresholds and the Nextclade clades of
-the samples of Bendall *et al.* (2023).
+`real_data/LICENSE-BrookeLab.txt`. The other two tables are the N gene
+cycle thresholds and the Nextclade clades of the samples of
+Bendall *et al.* (2023).
 
 `real_data/validation_inputs_md5.csv` records the checksum of every one
 of these files with carriage returns removed, so that it is the same on

@@ -12,11 +12,10 @@ container and workflow functions for analysing intra-host single
 nucleotide variants (iSNV) from pathogen deep sequencing data.
 }
 \details{
-The package fills an infrastructure gap between upstream variant
-callers (iVar, LoFreq, Freebayes) and downstream transmission
-bottleneck workflows. Its core contribution is replicate-aware
-quality control in which variants are flagged rather than deleted
-and every step is logged, so that an analysis can be repeated under
+The package sits between upstream variant callers (iVar, LoFreq,
+Freebayes) and downstream transmission bottleneck workflows. Its
+quality control is replicate-aware, marks variants without removing
+them and logs every step, so that an analysis can be repeated under
 other thresholds. The agreement of technical replicates can be
 judged by a fixed tolerance or against a sampling model that allows
 for read depth, overdispersion between libraries and the caller's
@@ -169,15 +168,15 @@ transmission pair for bottleneck estimation, and coercions give
 
 \enumerate{
   \item \strong{Flag, don't delete.} QC functions mark variants in
-    the \code{qcPass} assay rather than removing rows, keeping every
-    call and enabling re-analysis with different thresholds.
+    the \code{qcPass} assay and remove no rows, so every call is kept
+    and an analysis can be rerun under other thresholds.
   \item \strong{Replicate-aware.} Technical replicate concordance
-    is a QC criterion of its own, judged by a fixed tolerance or
-    against a sampling model.
-  \item \strong{Interoperable, don't reinvent.} Calls convert to
-    \code{VRanges} and data frames, and the frequencies of a pair are
-    written out for dedicated bottleneck tools; the estimators the
-    package carries itself are a convenience beside them.
+    is a separate QC criterion, judged by a fixed tolerance or against
+    a sampling model.
+  \item \strong{Interoperable.} Calls convert to \code{VRanges} and
+    data frames, and the frequencies of a pair are written out for
+    dedicated bottleneck tools; the estimators in the package are
+    provided for convenience.
   \item \strong{Bioconductor-native.} Built on
     \code{RangedSummarizedExperiment}, interoperable via
     \code{VRanges} coercion.

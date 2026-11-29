@@ -82,13 +82,12 @@ The estimate is much the slowest step of the replicate check, because
 the likelihood of every pair is integrated over its unknown frequency
 at each overdispersion tried: of the order of a minute for a thousand
 pairs on one core, where testing them takes seconds (simulated call
-sets at depths near 3,000; \code{inst/scripts/measure_scaling.R} in
-the package's repository makes the measurement and records the
-machine). Resampling adds
-little, the likelihoods being computed once. For a study with many
-thousands of pairs, estimate the overdispersion from the pairs of some
-of its replicate groups and give that value to the rule; a rule left
-to estimate from 2,000 pairs or more says so with a message.
+sets at depths near 3,000, timed by \code{inst/scripts/measure_scaling.R}
+in the package's repository, which also records the machine it ran on).
+Resampling adds little, the likelihoods being computed once. For a study
+with many thousands of pairs, estimate the overdispersion from the pairs
+of some of its replicate groups and give that value to the rule; a rule
+left to estimate from 2,000 pairs or more prints a message.
 
 One value for all samples is a simplification: in the dilution series
 of Farjo \emph{et al.} (2024) the overdispersion of spiked-in variants

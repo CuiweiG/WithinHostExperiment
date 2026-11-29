@@ -54,20 +54,18 @@ NULL
 #'   or \code{FALSE}, as in \code{\link{flagReplicateDiscordance}}. An
 #'   integer tolerance is stored as a double.
 #'
-#'   The default rule is the fixed one, as before the sampling methods
-#'   were added. An argument that the chosen method does not use is an
-#'   error and is not ignored: \code{alpha}, \code{overdispersion} and
-#'   \code{detectionLimit} with \code{"fixed"}, \code{freqTolerance} with
-#'   a sampling method, and an \code{overdispersion} other than 0 with
-#'   \code{"binomial"}.
+#'   The default method is \code{"fixed"}. An argument that the chosen
+#'   method does not use is an error: \code{alpha}, \code{overdispersion}
+#'   and \code{detectionLimit} with \code{"fixed"}, \code{freqTolerance}
+#'   with a sampling method, and an \code{overdispersion} other than 0
+#'   with \code{"binomial"}.
 #'
 #'   With a sampling method, \code{requireBothDetected = TRUE} fails every
 #'   site that one replicate of a pair did not call, and tests the sites
 #'   that both called. \code{requireBothDetected = FALSE} with a
 #'   \code{detectionLimit} tests those sites as well, the silent replicate
-#'   entering as a count below the limit, not as a frequency of 0; without
-#'   a \code{detectionLimit} they cannot be tested and are left unflagged,
-#'   with a warning.
+#'   entering as a count below the limit; without a \code{detectionLimit}
+#'   they cannot be tested and are left unflagged, with a warning.
 #'
 #' @return A \code{\linkS4class{ConcordanceRule}} object for
 #'   \code{method = "fixed"}, and a
@@ -83,7 +81,7 @@ NULL
 #' rule
 #' ISNVFilter(replicateConc = rule)
 #'
-#' ## Judge the difference against a beta-binomial sampling model instead
+#' ## A beta-binomial rule with a given overdispersion
 #' ConcordanceRule(method = "betabinom", overdispersion = 0.003)
 ConcordanceRule <- function(freqTolerance = 0.05,
                             requireBothDetected = TRUE,

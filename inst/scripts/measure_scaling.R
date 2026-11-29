@@ -4,9 +4,8 @@
 ## What import and the replicate tests cost as a call set grows. Simulated
 ## iVar tables are written to a temporary directory, read back with
 ## readWithinHostTable(), and the steps of a first analysis are timed on the
-## object. The numbers are those of one machine, named in the session file;
-## they are a measure of cost, and nothing here is compared with another
-## tool.
+## object. The numbers are those of one machine, described in the session
+## file.
 ##
 ## Run from the package root of a clone:
 ##   Rscript inst/scripts/measure_scaling.R
@@ -19,7 +18,7 @@
 ##   scaling_session.txt   hardware and sessionInfo()
 ##
 ## One R process and no parallel workers: every time is elapsed time on one
-## core. Each step is run once, so a time is a single measurement.
+## core. Each step is timed once.
 
 if (!file.exists("DESCRIPTION") ||
     read.dcf("DESCRIPTION", fields = "Package")[1, 1] !=

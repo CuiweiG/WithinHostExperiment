@@ -872,9 +872,8 @@ true pairs against 2.50 in shuffled ones
 2 are (p = 0.50). The test has no
 power here. Tight bottlenecks leave few shared variants, which is the
 finding of the original study, and no replicate rule can be
-distinguished from another on two to four of them. This result is
-reported because it was planned; it neither supports nor contradicts
-the model.
+distinguished from another on two to four of them. The result neither
+supports nor contradicts the model.
 
 ![Bendall et al.](figures/real_bendall.png)
 
@@ -904,7 +903,7 @@ count, the probability that a replicate stays below its detection count
 and the p-value of a pair were recomputed with `dbetabinom()` and
 `pbetabinom()` of the CRAN package rmutil 1.1.10, which was
 written independently of this package (`check_against_rmutil.R`, run
-under R version 4.5.3, the installation that holds rmutil). Over
+under R version 4.5.3). Over
 57,943 count probabilities the largest relative difference was
 9e-13. Over 2,000 detection probabilities it was
 4e-13 for staying silent and 1e-07 for
@@ -935,11 +934,9 @@ require agreement with its faster sum to a tolerance of 1e-10
 **The beta-binomial test of deepSNV.** The two-sample beta-binomial
 likelihood-ratio test of the Bioconductor package deepSNV is, as
 statistics, the nearest published relative of this test (Gerstung
-*et al.* 2012, doi:10.1038/ncomms1814). It was not run: the package is
-not installed on the machine these results were made on, so agreement
-with it is not quantified. The two would not give equal p-values in any
-case, the statistics differing (a difference of frequencies here, a
-likelihood ratio there).
+*et al.* 2012, doi:10.1038/ncomms1814). We have not compared the two.
+They would not give equal p-values in any case, the statistics
+differing (a difference of frequencies here, a likelihood ratio there).
 
 ## 10. Cost
 

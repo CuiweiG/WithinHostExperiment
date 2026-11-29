@@ -20,20 +20,18 @@ An object of class \code{SamplingConcordanceRule}. Objects are
   invisibly.
 }
 \description{
-An S4 class for a replicate rule that, instead of allowing a fixed
-difference in frequency as a \code{\linkS4class{ConcordanceRule}} does,
-asks whether two technical replicates differ by more than sampling at
-their read depths explains. \code{\link{ConcordanceRule}} returns one
-when its \code{method} is \code{"binomial"} or \code{"betabinom"}; the
-test is the one \code{\link{calcReplicateConcordance}} describes.
+An S4 class for a replicate rule that asks whether two technical
+replicates differ by more than sampling at their read depths explains.
+\code{\link{ConcordanceRule}} returns one when its \code{method} is
+\code{"binomial"} or \code{"betabinom"}; the test is the one
+\code{\link{calcReplicateConcordance}} describes.
 }
 \details{
-The rule goes wherever a \code{\linkS4class{ConcordanceRule}} does: in
-the \code{replicateConc} slot of an \code{\linkS4class{ISNVFilter}},
-applied by \code{\link{flagISNV}} and stored in \code{qcFilters}. It is
-a class of its own and holds no tolerance, so the fixed rule's class is
-unchanged and a \code{ConcordanceRule} saved by an earlier version of
-the package remains valid.
+The rule can be used wherever a \code{\linkS4class{ConcordanceRule}} can:
+in the \code{replicateConc} slot of an \code{\linkS4class{ISNVFilter}},
+applied by \code{\link{flagISNV}} and stored in \code{qcFilters}. It is a
+separate class with no tolerance slot, so a \code{ConcordanceRule} saved
+by an earlier version of the package remains valid.
 }
 \section{Slots}{
 

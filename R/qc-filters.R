@@ -170,7 +170,7 @@ setMethod("flagISNV", "WithinHostExperiment",
                           sum(qc, na.rm = TRUE))
     }
 
-    ## ---- Step 6: Replicate concordance (only with a ConcordanceRule) ----
+    ## ---- Step 6: Replicate concordance (only when replicateConc is set) ----
     if (is(rule, "SamplingConcordanceRule")) {
         res <- .flagBySamplingModel(whe, qc, rule)
         qc <- res$qc

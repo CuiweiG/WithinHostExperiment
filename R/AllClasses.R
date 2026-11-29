@@ -45,8 +45,8 @@ NULL
 #' A tolerance in percentage points takes no account of read depth or of
 #' the frequency itself, on both of which the sampling spread of a
 #' difference depends. A \code{\linkS4class{SamplingConcordanceRule}}
-#' judges the difference against a sampling model instead, and goes
-#' wherever this rule does.
+#' tests the difference against a sampling model and can be used wherever
+#' this rule can.
 #'
 #' @seealso \code{\link{ConcordanceRule}} for the constructor,
 #'   \code{\link{ISNVFilter}} and \code{\link{flagISNV}} for applying it,
@@ -107,12 +107,11 @@ setValidity("ConcordanceRule", function(object) {
 #' SamplingConcordanceRule: replicate agreement judged against a sampling
 #' model
 #'
-#' An S4 class for a replicate rule that, instead of allowing a fixed
-#' difference in frequency as a \code{\linkS4class{ConcordanceRule}} does,
-#' asks whether two technical replicates differ by more than sampling at
-#' their read depths explains. \code{\link{ConcordanceRule}} returns one
-#' when its \code{method} is \code{"binomial"} or \code{"betabinom"}; the
-#' test is the one \code{\link{calcReplicateConcordance}} describes.
+#' An S4 class for a replicate rule that asks whether two technical
+#' replicates differ by more than sampling at their read depths explains.
+#' \code{\link{ConcordanceRule}} returns one when its \code{method} is
+#' \code{"binomial"} or \code{"betabinom"}; the test is the one
+#' \code{\link{calcReplicateConcordance}} describes.
 #'
 #' @slot method Character scalar. \code{"binomial"} or \code{"betabinom"}.
 #' @slot alpha Numeric scalar. A site fails when its p-value, adjusted by
@@ -136,12 +135,11 @@ setValidity("ConcordanceRule", function(object) {
 #'   invisibly.
 #'
 #' @details
-#' The rule goes wherever a \code{\linkS4class{ConcordanceRule}} does: in
-#' the \code{replicateConc} slot of an \code{\linkS4class{ISNVFilter}},
-#' applied by \code{\link{flagISNV}} and stored in \code{qcFilters}. It is
-#' a class of its own and holds no tolerance, so the fixed rule's class is
-#' unchanged and a \code{ConcordanceRule} saved by an earlier version of
-#' the package remains valid.
+#' The rule can be used wherever a \code{\linkS4class{ConcordanceRule}} can:
+#' in the \code{replicateConc} slot of an \code{\linkS4class{ISNVFilter}},
+#' applied by \code{\link{flagISNV}} and stored in \code{qcFilters}. It is a
+#' separate class with no tolerance slot, so a \code{ConcordanceRule} saved
+#' by an earlier version of the package remains valid.
 #'
 #' @seealso \code{\link{ConcordanceRule}} for the constructor,
 #'   \code{\link{calcReplicateConcordance}} for the test and what it

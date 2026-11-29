@@ -26,11 +26,13 @@
 ##
 ## Outputs, in inst/scripts/concordance_benchmark and not in the built
 ## package:
-##   benchmark_values/real_values.csv   every number the notes quote
+##   benchmark_values/real_values.csv   every number that
+##                                      benchmark_results.md quotes
 ##   benchmark_values/real_*.csv        the tables behind them
 ##   benchmark_values/real_session.txt  inputs' checksums, hardware,
 ##                                      sessionInfo()
-##   figures/real_*.png                 figures (300 dpi)
+## The figures of these data, figures/real_*.png, are drawn from the tables
+## by plot_concordance_benchmark.R.
 
 suppressPackageStartupMessages({
     library(parallel)
@@ -216,7 +218,7 @@ ct_levels <- sort(unique(design$ct))
 ## at one frequency in both replicates, so every pair agrees and the plain
 ## likelihood applies. A marker one replicate did not report enters as a
 ## count below the limit. The five mixtures of a level are its replicate
-## groups, which is few to resample: the intervals are wide.
+## groups, too few to resample well, so the intervals are wide.
 by_ct <- lapply(ct_levels, function(ct) dil_markers[, dil_markers$ct == ct])
 names(by_ct) <- paste0("Ct ", ct_levels)
 rho_markers <- estimates(c(by_ct, list(`all levels` = dil_markers)),
@@ -600,6 +602,9 @@ fixed2 <- vars$diff > 0.02 + 1e-9
 fixed5 <- vars$diff > 0.05 + 1e-9
 record("bendall", "calls beyond 2 points", sum(fixed2))
 record("bendall", "calls beyond 5 points", sum(fixed5))
+## The column names and quantity labels below carry the counts 53, 21 and
+## 106 of this table of calls; stop if the input no longer gives them.
+stopifnot(sum(fixed2) == 53L, sum(fixed5) == 21L, sum(!fixed2) == 106L)
 rho_grid <- sort(unique(c(0, 10^seq(-4, log10(0.05), length.out = 24L),
                           ben_robust$overdispersion, ben_robust$lower,
                           ben_robust$upper, ben_lik$overdispersion,

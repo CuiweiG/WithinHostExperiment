@@ -7,8 +7,8 @@
 ## inst/scripts/real_data/validation_inputs_md5.csv.
 ##
 ## 1. Dilution controls of Farjo et al. (2024): thirty iVar tables. RNA of
-##    an Alpha (B.1.1.7) sample was spiked into a second sample at 50, 10,
-##    5, 2 and 1 per cent, at three template levels (Ct 23.6, 26 and 28),
+##    an Alpha (B.1.1.7) sample was spiked into a second sample at 50%,
+##    10%, 5%, 2% and 1%, at three template levels (Ct 23.6, 26 and 28),
 ##    and every mixture was sequenced twice (replicates A and B). They go to
 ##    inst/scripts/real_data/dilution_controls/, with design.csv saying
 ##    which file is which mixture.
@@ -24,7 +24,7 @@
 ## The assignment of files to mixtures is the one the study's own
 ## R_scripts/dilutioncontrol.R makes: it lists the directory in alphabetical
 ## order and names the ten files of each template level 50%A, 10%A, 5%A,
-## 2%A, 1%A, 50%B, 10%B, 5%B, 2%B, 1%B. The script checks that assignment
+## 2%A, 1%A, 50%B, 10%B, 5%B, 2%B, 1%B. This script checks that assignment
 ## against the data before it writes design.csv.
 ##
 ## Run from the package root of a clone. Needs network access. The files it
@@ -134,7 +134,7 @@ marker_median <- vapply(design$file, function(f) {
 design$marker_median_freq <- round(unname(marker_median), 4)
 
 ## Within each template level and replicate the marker frequency must fall
-## as the spike-in falls from 50 to 1 per cent
+## as the spike-in falls from 50% to 1%
 ordered_ok <- tapply(seq_len(nrow(design)),
                      paste(design$ct, design$replicate), function(i) {
     all(diff(design$marker_median_freq[i]) <= 0)

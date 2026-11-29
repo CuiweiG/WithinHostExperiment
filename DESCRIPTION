@@ -8,16 +8,16 @@ Authors@R:
 Description: Provides a SummarizedExperiment-based container and
     workflow functions for analysing intra-host single nucleotide
     variants (iSNV) from pathogen deep sequencing data. Supports
-    replicate-aware quality control that flags calls instead of deleting
+    replicate-aware quality control that flags calls without deleting
     them and logs each step, multi-caller import harmonisation,
     within-host diversity quantification, and export of donor and
     recipient frequencies for transmission bottleneck estimation. The
     agreement of technical replicates can be judged by a fixed tolerance
     or against a beta-binomial sampling model that allows for read
-    depth, for overdispersion between libraries and for the caller's
-    detection limit. Designed as infrastructure that bridges upstream
-    variant callers (iVar, LoFreq, Freebayes) with downstream analysis
-    packages through a common data object.
+    depth, overdispersion between libraries and the caller's detection
+    limit. Calls from upstream variant callers (iVar, LoFreq,
+    Freebayes) are held in one data object that downstream analysis
+    packages can use.
 License: Artistic-2.0
 Depends: R (>= 4.6.0)
 Imports:

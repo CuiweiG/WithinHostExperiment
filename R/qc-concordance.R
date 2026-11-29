@@ -649,8 +649,8 @@ NULL
 ## Fewer pairs than this do not carry an overdispersion worth using
 .minPairsForOverdispersion <- 20L
 
-## From this many pairs on the estimate takes minutes, and a rule that
-## makes it unasked says so
+## From this many pairs on the estimate takes minutes, and a rule left to
+## make it prints a message
 .manyPairsForOverdispersion <- 2000L
 
 ## The overdispersion a rule works with: the one it holds, or the robust
@@ -694,7 +694,8 @@ NULL
 ## FALSE, in every sample of the group, at each site whose adjusted
 ## p-value is at or below alpha, and, with requireBothDetected, at each
 ## site that one replicate of a pair did not call. Returns the updated
-## qcPass, the number of cells newly flagged and the log entries.
+## qcPass, the number of cells newly flagged, the table of tests and the
+## log entries.
 .flagBySamplingModel <- function(whe, qc, rule) {
     limit <- slot(rule, "detectionLimit")
     if (is.na(limit)) limit <- 0
@@ -877,26 +878,27 @@ NULL
 #' the probability, under the model, of a difference at least as large,
 #' computed by summing the two count distributions exactly, with the
 #' common frequency set to its maximum-likelihood estimate from the pair.
-#' The estimate uses each replicate's depth, so the same difference is
-#' less surprising between shallow replicates than between deep ones, and
-#' less surprising at 30\% than at 3\%.
+#' The two count distributions are taken at each replicate's depth and
+#' at the estimated frequency, so the same difference is less surprising
+#' between shallow replicates than between deep ones, and less surprising
+#' at 30\% than at 3\%, where sampling spreads a frequency less.
 #'
 #' \strong{Calls below the detection limit.} A caller that reports
-#' frequencies of at least \code{detectionLimit} leaves two traces, and
-#' both are modelled. First, the pairs in the object are a selection: with
-#' \code{requireBothDetected = TRUE} every probability is taken given that
-#' both replicates reached the limit, and with \code{FALSE} given that at
-#' least one did. Second, a replicate that did not call a site its partner
-#' called is not a frequency of 0: its count is known only to lie below
-#' the limit. Such a pair is tested, with \code{requireBothDetected =
-#' FALSE}, on the smallest difference the observation allows, the reported
-#' frequency less the limit, and the probability that a replicate stays
-#' below the limit enters the likelihood from which the frequency is
-#' estimated. A frequency below \code{detectionLimit}, taken as count over
-#' depth, shows that the table was not cut there, and the limit is not
-#' applied to that pair.
-#' The limit is the caller's lower limit on the alternative allele; an
-#' upper limit that removed calls near fixation is not modelled.
+#' frequencies of at least \code{detectionLimit} affects the pairs in two
+#' ways, and both are modelled. First, the pairs in the object are a
+#' selection: with \code{requireBothDetected = TRUE} every probability is
+#' taken given that both replicates reached the limit, and with
+#' \code{FALSE} given that at least one did. Second, a replicate that did
+#' not call a site its partner called is not a frequency of 0: its count is
+#' known only to lie below the limit. Such a pair is tested, with
+#' \code{requireBothDetected = FALSE}, on the smallest difference the
+#' observation allows, the reported frequency less the limit, and the
+#' probability that a replicate stays below the limit enters the likelihood
+#' from which the frequency is estimated. A frequency below
+#' \code{detectionLimit}, taken as count over depth, shows that the table
+#' was not cut there, and the limit is not applied to that pair. The limit
+#' is the caller's lower limit on the alternative allele; an upper limit
+#' that removed calls near fixation is not modelled.
 #'
 #' \strong{What the test does not say.} A small p-value says that the two
 #' replicates differ by more than the model's sampling explains. It does
@@ -1052,13 +1054,12 @@ calcReplicateConcordance <- function(whe,
 #' the likelihood of every pair is integrated over its unknown frequency
 #' at each overdispersion tried: of the order of a minute for a thousand
 #' pairs on one core, where testing them takes seconds (simulated call
-#' sets at depths near 3,000; \code{inst/scripts/measure_scaling.R} in
-#' the package's repository makes the measurement and records the
-#' machine). Resampling adds
-#' little, the likelihoods being computed once. For a study with many
-#' thousands of pairs, estimate the overdispersion from the pairs of some
-#' of its replicate groups and give that value to the rule; a rule left
-#' to estimate from 2,000 pairs or more says so with a message.
+#' sets at depths near 3,000, timed by \code{inst/scripts/measure_scaling.R}
+#' in the package's repository, which also records the machine it ran on).
+#' Resampling adds little, the likelihoods being computed once. For a study
+#' with many thousands of pairs, estimate the overdispersion from the pairs
+#' of some of its replicate groups and give that value to the rule; a rule
+#' left to estimate from 2,000 pairs or more prints a message.
 #'
 #' One value for all samples is a simplification: in the dilution series
 #' of Farjo \emph{et al.} (2024) the overdispersion of spiked-in variants

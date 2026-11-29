@@ -5,10 +5,9 @@
 ## benchmark_results_template.md beside it. Every placeholder {{name}} in
 ## the template is replaced by a value computed here from the tables in
 ## benchmark_values in that directory, and every {{table:name}} by a table
-## built from them, so that no result in the file is typed by hand. It
-## simulates and tests nothing. Run from the package root of a clone, after
-## benchmark_concordance.R, analyse_replicate_data.R, measure_scaling.R and
-## check_against_rmutil.R:
+## built from them. It simulates and tests nothing. Run from the package
+## root of a clone, after benchmark_concordance.R, analyse_replicate_data.R,
+## measure_scaling.R and check_against_rmutil.R:
 ##   Rscript inst/scripts/write_benchmark_notes.R
 ##
 ## The script stops when a table it reads is missing, when a placeholder
@@ -23,9 +22,8 @@ if (!file.exists("DESCRIPTION") ||
 
 ## --values=DIR reads the tables from another directory and --to=DIR writes
 ## to another one, for trying the script out without touching the committed
-## file. --also=DIR fills every <name>_template.md found in DIR as well,
-## from the same values, each into <name>.md beside it: for a text that
-## quotes the benchmark and is kept elsewhere.
+## file. --also=DIR also fills every <name>_template.md in DIR from the
+## same values, writing <name>.md next to each.
 args <- commandArgs(trailingOnly = TRUE)
 arg_value <- function(name, default) {
     hit <- grep(paste0("^--", name, "="), args, value = TRUE)
@@ -39,7 +37,6 @@ BENCH <- file.path("inst", "scripts", "concordance_benchmark")
 VALUES <- arg_value("values", file.path(BENCH, "benchmark_values"))
 OUT_DIR <- arg_value("to", NA_character_)
 ALSO <- arg_value("also", NA_character_)
-## each <name>_template.md is written out as <name>.md
 TEMPLATES <- file.path(BENCH, "benchmark_results_template.md")
 if (!is.na(ALSO)) {
     more <- list.files(ALSO, pattern = "_template\\.md$", full.names = TRUE)
@@ -687,7 +684,7 @@ sources <- list(
     c("binomial", "None: the binomial test", "0"),
     c("robust lower", "Robust estimate, lower end of its interval",
       sg(ben("robust overdispersion lower"), 2)),
-    c("robust", "Robust estimate from the 159 calls",
+    c("robust", paste("Robust estimate from the", v$n.calls, "calls"),
       sg(ben("robust overdispersion"), 2)),
     c("robust upper", "Robust estimate, upper end of its interval",
       sg(ben("robust overdispersion upper"), 2)),
@@ -697,21 +694,23 @@ sources <- list(
       sg(dil("marker overdispersion, Ct 26"), 2)),
     c("dilution Ct 28", "Dilution markers, Ct 28",
       sg(dil("marker overdispersion, Ct 28"), 2)),
-    c("likelihood", "Likelihood estimate from the 159 calls",
+    c("likelihood", paste("Likelihood estimate from the", v$n.calls, "calls"),
       sg(ben("likelihood overdispersion"), 2)))
-tab$n.sources <- md_table(data.frame(
-    `Overdispersion taken from` = vapply(sources, `[`, "", 2L),
-    Value = vapply(sources, `[`, "", 3L),
-    `Flagged at FDR 5%` = vapply(sources, function(k)
-        n0(ben(paste0("flagged at FDR 5%, ", k[1L]))), ""),
-    `Of the 53 beyond 2 points, not flagged` = vapply(sources, function(k)
-        n0(ben(paste0("of the 53 beyond 2 points, passed, ", k[1L]))), ""),
-    `Of the 21 beyond 5 points, flagged` = vapply(sources, function(k)
-        n0(ben(paste0("of the 21 beyond 5 points, still flagged, ", k[1L]))),
-        ""),
-    `Of the 106 within 2 points, flagged` = vapply(sources, function(k)
-        n0(ben(paste0("of the 106 within 2 points, flagged, ", k[1L]))), ""),
-    check.names = FALSE))
+## The 53, 21 and 106 in the quantity labels of real_values.csv are counts
+## of the Bendall calls, which analyse_replicate_data.R checks; the column
+## headings are built from the recorded counts.
+count_of <- function(what) vapply(sources, function(k)
+    n0(ben(paste0(what, k[1L]))), "")
+tab$n.sources <- md_table(stats::setNames(data.frame(
+    vapply(sources, `[`, "", 2L), vapply(sources, `[`, "", 3L),
+    count_of("flagged at FDR 5%, "),
+    count_of("of the 53 beyond 2 points, passed, "),
+    count_of("of the 21 beyond 5 points, still flagged, "),
+    count_of("of the 106 within 2 points, flagged, ")),
+    c("Overdispersion taken from", "Value", "Flagged at FDR 5%",
+      paste("Of the", v$n.out2, "beyond 2 points, not flagged"),
+      paste("Of the", v$n.out5, "beyond 5 points, flagged"),
+      paste("Of the", v$n.in2, "within 2 points, flagged"))))
 for (k in sources) {
     nm <- gsub("[ .]", "", k[1L])
     v[[paste0("n.flag.", nm)]] <- n0(ben(paste0("flagged at FDR 5%, ", k[1L])))
@@ -997,9 +996,9 @@ message(length(unused), " values and tables were computed and not quoted.")
 ## The vignette and one help page quote results of the benchmark. Each
 ## entry below is a passage of their text, built from the recorded values
 ## where it holds a number, and a condition on the recorded values where
-## the passage puts a result in words. A passage that is missing, or whose
-## condition no longer holds, means that the text quotes a result that is
-## no longer the result.
+## the passage puts a result in words. The script stops if a passage is
+## missing or its condition fails, since the text and the recorded values
+## then disagree.
 squash <- function(x) gsub("\\s+", " ", paste(x, collapse = " "))
 read_text <- function(...) squash(readLines(file.path(...),
                                             encoding = "UTF-8", warn = FALSE))

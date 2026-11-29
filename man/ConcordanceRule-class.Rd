@@ -39,8 +39,8 @@ with \code{freqTolerance} of 1 or more, \code{Inf} included, and
 A tolerance in percentage points takes no account of read depth or of
 the frequency itself, on both of which the sampling spread of a
 difference depends. A \code{\linkS4class{SamplingConcordanceRule}}
-judges the difference against a sampling model instead, and goes
-wherever this rule does.
+tests the difference against a sampling model and can be used wherever
+this rule can.
 }
 \section{Slots}{
 

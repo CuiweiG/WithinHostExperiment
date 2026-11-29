@@ -19,10 +19,10 @@ result computed with 1.0.0.
   to estimate it from the object the rule is applied to. `"binomial"` is
   the same test with no overdispersion, kept for comparison: in duplicate
   sequencing it rejects genuine variants far more often than its level.
-* A sampling method returns a `SamplingConcordanceRule`, a class beside
-  `ConcordanceRule`. It goes wherever a `ConcordanceRule` does: in the
-  `replicateConc` of an `ISNVFilter`, applied by `flagISNV()` and stored
-  in `qcFilters`.
+* A sampling method returns a `SamplingConcordanceRule`, a new class
+  alongside `ConcordanceRule`. It can be used wherever a
+  `ConcordanceRule` can: in the `replicateConc` of an `ISNVFilter`,
+  applied by `flagISNV()` and stored in `qcFilters`.
 * `flagReplicateDiscordance()` takes the same `method`, `alpha`,
   `overdispersion` and `detectionLimit`, and flags what `flagISNV()` flags
   with a rule of those settings. `qcLog` then holds five rows: the count
@@ -36,9 +36,9 @@ result computed with 1.0.0.
   resampling replicate groups. Its `"robust"` method lets a share of the
   pairs be unrelated, so that discordant calls are not counted as
   dispersion; `"likelihood"` suits replicates of variants known to be
-  genuine. The estimate is the slow step of the replicate check, and a
-  rule left to make it from 2,000 pairs or more says so with a message;
-  a value estimated once can be given to the rule instead.
+  genuine. The estimate is the slow step of the replicate check: a rule
+  left to make it from 2,000 pairs or more prints a message, and a value
+  estimated once can be given to the rule instead.
 * `detectionLimit` is the lowest frequency the variant caller reports.
   With it, the pairs in the object are taken as the selection they are,
   and, with `requireBothDetected = FALSE`, a site that one replicate did
@@ -52,27 +52,26 @@ result computed with 1.0.0.
   `flagReplicateDiscordance()` called as in 1.0.0 return what they
   returned. The `ConcordanceRule` class is unchanged, so an object saved
   with 1.0.0 remains valid.
-* An argument that the chosen method does not use is an error and is not
-  ignored: `alpha`, `overdispersion` and `detectionLimit` with
-  `"fixed"`, `freqTolerance` with a sampling method.
+* An argument that the chosen method does not use is an error: `alpha`,
+  `overdispersion` and `detectionLimit` with `"fixed"`, `freqTolerance`
+  with a sampling method.
 * The sampling methods need a `totalDepth` assay. A count the object
   lacks is `altFreq` times `totalDepth`, rounded.
 
 ## Documentation
 
 * The vignette has a section on judging replicates against a sampling
-  model and a table setting the package beside the tools nearest to it.
-  Four sections are written for the places where a first analysis
-  stops: a quick start, large call sets, the messages met between import
-  and quality control, and handing results to other packages.
+  model and a table comparing the package with the tools nearest to it.
+  New sections cover a quick start, large call sets, the messages met
+  between import and quality control, and handing results to other
+  packages.
 * `inst/scripts/concordance_benchmark` in the repository, which is not
   part of the built package, holds the benchmark of the replicate test:
   the simulation and the measured data, with the cases in which the
   model does no better than a tolerance.
-* DESCRIPTION and the package help page say what the quality control
-  does: it flags calls and logs each step, and replicate agreement can be
-  judged against a sampling model. The phrases "uncertainty-preserving"
-  and "full provenance" are gone.
+* The descriptions in DESCRIPTION and on the package help page are
+  rewritten: the quality control flags calls and logs each step, and
+  replicate agreement can be judged against a sampling model.
 
 # WithinHostExperiment 0.99.3
 

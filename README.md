@@ -61,12 +61,12 @@ paper and to the repository, and anyone wanting the data for their own
 work should take them from the source. The Farjo *et al.* files used for
 Figure 4 are kept only in the repository, not in the package, and come
 from a repository released under the MIT licence, whose notice is kept
-beside them in `inst/scripts/real_data/LICENSE-BrookeLab.txt`. For the two NCBI
-RefSeq files, NCBI states that it places no restrictions on the use or
-distribution of the data in its molecular databases
-(<https://www.ncbi.nlm.nih.gov/home/about/policies/>, read on
-28 November 2026).
-`inst/scripts/README.md` gives the provenance of every shipped file.
+with them in `inst/scripts/real_data/LICENSE-BrookeLab.txt`. For the
+two NCBI RefSeq files, NCBI states that it places no restrictions on the
+use or distribution of the data in its molecular databases
+(<https://www.ncbi.nlm.nih.gov/home/about/policies/>, accessed
+28 November 2026). `inst/scripts/README.md` gives the provenance of
+every shipped file.
 
 All figures were made with R version 4.6.1 by
 `inst/scripts/generate_readme_figures.R`, which also writes every number
@@ -102,8 +102,7 @@ of the two replicates.
 > **(c)** Median pi as the concordance threshold varies from 0 to 20
 > percentage points of replicate difference, recomputed from the replicate
 > frequencies of the call table without re-importing or re-filtering
-> anything, which is what keeping the calls that fail allows; the dashed
-> lines mark 2 and 5 percentage points.
+> anything; the dashed lines mark 2 and 5 percentage points.
 
 <div align="center">
 <img src="man/figures/fig2_frequency_spectrum.png" width="480" alt="iSNV frequency spectrum"/>
@@ -321,14 +320,13 @@ nb <- quickBottleneck(whe, pairId = "pair_1")
 ## Replicate agreement against a sampling model
 
 The figures above call two replicates concordant when their frequencies
-differ by no more than two percentage points; the package's own default
-is five. Either is an
-empirical rule: how far two samples of one frequency lie apart depends
-on their read depths and on the frequency, and a library made from few
-template molecules adds a spread that no depth removes.
-`ConcordanceRule(method = "betabinom")` tests each pair of replicates
-against a beta-binomial sampling model and adjusts the p-values across
-sites by the method of Benjamini and Hochberg (1995);
+differ by no more than two percentage points; the package's default is
+five. Either is an empirical rule: how far two samples of one frequency
+lie apart depends on their read depths and on the frequency, and a
+library made from few template molecules adds a spread that no depth
+removes. `ConcordanceRule(method = "betabinom")` tests each pair of
+replicates against a beta-binomial sampling model and adjusts the
+p-values across sites by the method of Benjamini and Hochberg (1995);
 `calcReplicateConcordance()` returns the test as a table and
 `estimateOverdispersion()` the overdispersion it uses.
 
@@ -346,21 +344,21 @@ whe <- readWithinHost(c(rep1, rep2),
 # One row per site and pair of replicates, with a p-value
 calcReplicateConcordance(whe, overdispersion = 0.002)
 
-# The same test as a QC rule; the fixed tolerance remains the default
+# The same test as a QC rule
 rule <- ConcordanceRule(method = "betabinom", overdispersion = 0.002)
 whe <- flagISNV(whe, ISNVFilter(replicateConc = rule))
 ```
 
-The fixed tolerance is still the default, and nothing computed before
-changes. The test also qualifies Figure 1: part of the calls drawn there
-as discordant differ by no more than sampling explains, and how large a
-part depends on the overdispersion, which those calls alone do not
-determine; the benchmark gives the range and no single figure. What the
-test gains, where it gains nothing, and what it cannot tell are measured
-in [`benchmark_results.md`](inst/scripts/concordance_benchmark/benchmark_results.md),
-on simulated pairs and on a dilution series with spiked-in variants of
-known presence; the scripts are `inst/scripts/benchmark_concordance.R`
-and `inst/scripts/analyse_replicate_data.R`.
+The default rule is the fixed tolerance. The test also qualifies
+Figure 1: part of the calls drawn there as discordant differ by no more
+than sampling explains, and how large a part depends on the
+overdispersion, which those calls alone do not determine; the benchmark
+gives the range and no single figure. Its gains and limits, on simulated
+pairs and on a dilution series with spiked-in variants of known
+presence, are measured in
+[`benchmark_results.md`](inst/scripts/concordance_benchmark/benchmark_results.md);
+the scripts are `inst/scripts/benchmark_concordance.R` and
+`inst/scripts/analyse_replicate_data.R`.
 
 ## What this package does not do
 
@@ -375,12 +373,12 @@ and `inst/scripts/analyse_replicate_data.R`.
 - **Its bottleneck estimators are a convenience.** `quickBottleneck()`
   and `exactBottleneck()` are built on published methods, with the
   departures that their help pages state, so that a pair can be looked
-  at without leaving the object; their agreement with reference
-  implementations on the same data has not been measured here, and
-  ViralBottleneck is the tool for bottleneck estimation. The pair
+  at without leaving the object. We have not compared them with reference
+  implementations on the same data, and ViralBottleneck is the tool for
+  bottleneck estimation. The pair
   frequencies that `asViralBottleneckInput()` writes are not the table
   of base counts that ViralBottleneck itself reads.
-- **Its neutrality statistics describe, they do not test.** Tajima's D
+- **Its neutrality statistics are descriptive.** Tajima's D
   on one or two calls per sample is a weak summary, as the caption of
   Figure 5 sets out.
 
@@ -389,19 +387,19 @@ and `inst/scripts/analyse_replicate_data.R`.
 Variant callers are upstream: iVar (Grubaugh *et al.* 2019), LoFreq
 (Wilm *et al.* 2012) and Freebayes (Garrison and Marth 2012) each have
 an error model for a single library, and this package reads what they
-write. The table sets the package beside the tools that work on calls
+write. The table compares the package with the tools that work on calls
 or do a neighbouring job. Cells are "yes", "no" or "partial"; the
-reasons follow. They rest on the papers under Key references and on the
-packages at the versions named, as they stood on 28 November 2026.
+reasons follow, and rest on the papers under Key references and on the
+packages at the versions named.
 
-| Tool | Reads calls of several callers | Bioconductor container for calls | Keeps failing calls, flagged | Uses technical replicates | Replicate agreement by a sampling model | Within-host diversity statistics | Bottleneck estimation |
-|---|---|---|---|---|---|---|---|
-| deepSNV 1.60.0 (Bioconductor) | no | no | no | partial | yes | no | no |
-| VERSO 1.24.0 (Bioconductor) | no | no | no | no | no | partial | no |
-| QSutils 1.32.0 (Bioconductor) | no | partial | no | no | no | yes | no |
-| vivaldi 1.0.1 (CRAN) | yes | no | no | yes | no | yes | no |
-| ViralBottleneck 0.1.0 (GitHub) | no | no | no | no | no | no | yes |
-| WithinHostExperiment | yes | yes | yes | yes | yes | yes | partial |
+| Tool | Calls variants from reads | Reads calls of several callers | Bioconductor container for calls | Keeps failing calls, flagged | Uses technical replicates | Replicate agreement by a sampling model | Within-host diversity statistics | Bottleneck estimation |
+|---|---|---|---|---|---|---|---|---|
+| deepSNV 1.60.0 (Bioconductor) | yes | no | no | no | partial | yes | no | no |
+| VERSO 1.24.0 (Bioconductor) | no | no | no | no | no | no | partial | no |
+| QSutils 1.32.0 (Bioconductor) | no | no | partial | no | no | no | yes | no |
+| vivaldi 1.0.1 (CRAN) | no | yes | no | no | yes | no | yes | no |
+| ViralBottleneck 0.1.0 (GitHub) | no | no | no | no | no | no | no | yes |
+| WithinHostExperiment | no | yes | yes | yes | yes | yes | yes | partial |
 
 - **deepSNV** (Gerstung *et al.* 2012) is a caller. It tests a sample
   against a control, position by position, with a binomial or
@@ -432,10 +430,10 @@ packages at the versions named, as they stood on 28 November 2026.
   is downstream: this package writes the pair's frequencies for a
   bottleneck estimator, though not ViralBottleneck's own input table.
   "Partial" for this package: two functions holding four estimators,
-  beside the dedicated tool.
+  offered alongside the dedicated tool.
 - **CliqueSNV** (Knyazev *et al.* 2021) and **ShoRAH** (Zagordi *et al.*
   2011) phase haplotypes from reads, which per-site calls cannot
-  express. Neither tool's output has been read with this package.
+  express; this package has no importer for their output.
 
 ## Reproducibility
 
@@ -471,7 +469,7 @@ directory that is not in the installed package.
 | `inst/scripts/measure_scaling.R` | Times import and the replicate tests on simulated call sets of increasing size |
 | `inst/scripts/check_against_rmutil.R` | Compares the test's beta-binomial probabilities and p-values with the CRAN package rmutil |
 | `inst/scripts/plot_concordance_benchmark.R` | Draws the figures from the saved tables |
-| `inst/scripts/write_benchmark_notes.R` | Fills `benchmark_results.md` in that directory from the saved tables, so that no result in it is typed |
+| `inst/scripts/write_benchmark_notes.R` | Fills `benchmark_results.md` in that directory from the saved tables |
 
 Data files in `inst/scripts/real_data/` (GitHub only, not in installed package):
 
@@ -492,12 +490,18 @@ Data files in `inst/scripts/real_data/` (GitHub only, not in installed package):
 
 ## Key references
 
+- Bendall EE *et al.* (2023) Rapid transmission and tight bottlenecks
+  constrain the evolution of highly transmissible SARS-CoV-2 variants.
+  *Nat. Commun.* 14:272.
 - Benjamini Y, Hochberg Y (1995) Controlling the false discovery rate: a
   practical and powerful approach to multiple testing. *J. R. Stat. Soc.
   B* 57:289-300.
 - Farjo M *et al.* (2024) Within-host evolutionary dynamics and
   tissue compartmentalization during acute SARS-CoV-2 infection.
   *J. Virol.* 98:e01618-23.
+- Fu YX (1997) Statistical tests of neutrality of mutations against
+  population growth, hitchhiking and background selection. *Genetics*
+  147:915-925.
 - Garrison E, Marth G (2012) Haplotype-based variant detection from
   short-read sequencing. arXiv:1207.3907.
 - Gerstung M *et al.* (2012) Reliable detection of subclonal
@@ -509,6 +513,23 @@ Data files in `inst/scripts/real_data/` (GitHub only, not in installed package):
 - Knyazev S *et al.* (2021) Accurate assembly of minority viral
   haplotypes from next-generation sequencing through efficient noise
   reduction. *Nucleic Acids Res.* 49:e102.
+- Mostefai F *et al.* (2024) Refining SARS-CoV-2 intra-host variation
+  by leveraging large-scale sequencing data. *NAR Genom. Bioinform.*
+  6:lqae145.
+- Nei M, Gojobori T (1986) Simple methods for estimating the numbers
+  of synonymous and nonsynonymous substitutions. *Mol. Biol. Evol.*
+  3:418-426.
+- Ramazzotti D *et al.* (2021) VERSO: a comprehensive framework for the
+  inference of robust phylogenies and the quantification of intra-host
+  genomic diversity of viral samples. *Patterns* 2:100212.
+- Roder AE *et al.* (2023) Optimized quantification of intra-host
+  viral diversity in SARS-CoV-2 and influenza virus sequence data.
+  *mBio* 14:e01046-23.
+- Sobel Leonard A *et al.* (2017) Transmission bottleneck size
+  estimation from pathogen deep-sequencing data, with an application to
+  human influenza A virus. *J. Virol.* 91:e00171-17.
+- Tajima F (1989) Statistical method for testing the neutral mutation
+  hypothesis by DNA polymorphism. *Genetics* 123:585-595.
 - Wilm A *et al.* (2012) LoFreq: a sequence-quality aware,
   ultra-sensitive variant caller for uncovering cell-population
   heterogeneity from high-throughput sequencing datasets. *Nucleic Acids
@@ -516,32 +537,9 @@ Data files in `inst/scripts/real_data/` (GitHub only, not in installed package):
 - Zagordi O *et al.* (2011) ShoRAH: estimating the genetic diversity of
   a mixed sample from next-generation sequencing data. *BMC
   Bioinformatics* 12:119.
-- Ramazzotti D *et al.* (2021) VERSO: a comprehensive framework for the
-  inference of robust phylogenies and the quantification of intra-host
-  genomic diversity of viral samples. *Patterns* 2:100212.
-- Roder AE *et al.* (2023) Optimized quantification of intra-host
-  viral diversity in SARS-CoV-2 and influenza virus sequence data.
-  *mBio* 14:e01046-23.
-- Bendall EE *et al.* (2023) Rapid transmission and tight bottlenecks
-  constrain the evolution of highly transmissible SARS-CoV-2 variants.
-  *Nat. Commun.* 14:272.
-- Sobel Leonard A *et al.* (2017) Transmission bottleneck size
-  estimation from pathogen deep-sequencing data, with an application to
-  human influenza A virus. *J. Virol.* 91:e00171-17.
-- Mostefai F *et al.* (2024) Refining SARS-CoV-2 intra-host variation
-  by leveraging large-scale sequencing data. *NAR Genom. Bioinform.*
-  6:lqae145.
 - Zheng B, Johnson PCD, Hughes J (2025) ViralBottleneck: an R package for
   estimating viral transmission bottlenecks from deep sequencing data
   using multiple methods. *Virus Evol.* 11:veaf071.
-- Tajima F (1989) Statistical method for testing the neutral mutation
-  hypothesis by DNA polymorphism. *Genetics* 123:585-595.
-- Fu YX (1997) Statistical tests of neutrality of mutations against
-  population growth, hitchhiking and background selection. *Genetics*
-  147:915-925.
-- Nei M, Gojobori T (1986) Simple methods for estimating the numbers
-  of synonymous and nonsynonymous substitutions. *Mol. Biol. Evol.*
-  3:418-426.
 
 ## Documentation
 

@@ -34,8 +34,8 @@
 ##
 ## Outputs, in inst/scripts/concordance_benchmark and not in the built
 ## package:
-##   benchmark_values/sim_*.csv        every table and every number the
-##                                     notes quote
+##   benchmark_values/sim_*.csv        every table and number that
+##                                     benchmark_results.md quotes
 ##   benchmark_values/sim_session.txt  hardware, settings, run time and
 ##                                     sessionInfo()
 ##   figures/sim_*.png                 figures (300 dpi); the vector copies
@@ -81,7 +81,7 @@ started <- Sys.time()
 
 ## ---- Simulation primitives ------------------------------------------------
 
-## Everything a worker needs is defined in this list and shipped to it
+## Everything a worker needs is defined in this environment and shipped to it
 sim <- new.env()
 
 ## A count at depth n and frequency p with overdispersion rho
@@ -208,7 +208,7 @@ sim$grid_freq <- c(0.01, 0.02, 0.05, 0.1, 0.2, 0.5)
 ## One data set of about 150 pairs in 60 samples. A share 'contam' of the
 ## pairs is discordant: "unrelated" gives each replicate a frequency of its
 ## own, "shifted" multiplies or divides one replicate's frequency by 2.5.
-## With rho_spread > 0 every sample has its own overdispersion, spread
+## With rho_spread > 1 every sample has its own overdispersion, spread
 ## log-uniformly around rho by that factor either way.
 sim$dataset <- function(rho, design, contam, kind, limit, rho_spread = 1,
                         n_groups = 60L) {
@@ -499,8 +499,8 @@ invisible(clusterEvalQ(cl, {
 }))
 run <- function(tasks, fun) {
     t0 <- Sys.time()
-    ## the argument is not called 'f', which would match parLapplyLB()'s
-    ## own 'fun'
+    ## named 'part' because an argument 'f' would partially match the 'fun'
+    ## of parLapplyLB()
     res <- parLapplyLB(cl, tasks, function(task, part) sim[[part]](task),
                        part = fun, chunk.size = 1L)
     message(sprintf("  %s: %d tasks in %.1f min", fun, length(tasks),
@@ -915,7 +915,7 @@ writeLines(c(
     paste("cores (physical/logical):", detectCores(logical = FALSE), "/",
           detectCores()),
     paste("memory:", mem),
-    paste("seed:", SEED, "; detection limit:", LIMIT),
+    paste0("seed: ", SEED, "; detection limit: ", LIMIT),
     "", capture.output(sessionInfo())),
     file.path(VALUES, paste0(tag, "session.txt")))
 message("Values written to ", VALUES)

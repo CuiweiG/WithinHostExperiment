@@ -9,8 +9,9 @@
 ## the last by summing rmutil's probabilities over every pair of counts.
 ##
 ## rmutil is not a dependency of the package and is needed for this script
-## alone. Only R/qc-concordance.R is sourced, so the script runs in an R
-## library that lacks the package's Bioconductor dependencies.
+## alone. Only R/qc-concordance.R and .logSumExp() from R/bottleneck-quick.R
+## are loaded, so the script runs in an R library that lacks the package's
+## Bioconductor dependencies.
 ##
 ## Run from the package root of a clone:
 ##   Rscript inst/scripts/check_against_rmutil.R
@@ -32,8 +33,9 @@ VALUES <- file.path("inst", "scripts", "concordance_benchmark",
 dir.create(VALUES, showWarnings = FALSE, recursive = TRUE)
 SEED <- 20261128L
 
-## The engine of the test, without the package around it. Its one helper
-## from another file is the sum of probabilities held as logs.
+## R/qc-concordance.R without the rest of the package, and the one helper
+## it takes from R/bottleneck-quick.R: .logSumExp(), a sum of
+## probabilities held as logs.
 pkg <- new.env()
 for (e in parse(file.path("R", "bottleneck-quick.R")))
     if (is.call(e) && identical(e[[1L]], as.name("<-")) &&

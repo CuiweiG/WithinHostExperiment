@@ -100,26 +100,27 @@ frequencies, the quantity a fixed tolerance thresholds. Its p-value is
 the probability, under the model, of a difference at least as large,
 computed by summing the two count distributions exactly, with the
 common frequency set to its maximum-likelihood estimate from the pair.
-The estimate uses each replicate's depth, so the same difference is
-less surprising between shallow replicates than between deep ones, and
-less surprising at 30\% than at 3\%.
+The two count distributions are taken at each replicate's depth and
+at the estimated frequency, so the same difference is less surprising
+between shallow replicates than between deep ones, and less surprising
+at 30\% than at 3\%, where sampling spreads a frequency less.
 
 \strong{Calls below the detection limit.} A caller that reports
-frequencies of at least \code{detectionLimit} leaves two traces, and
-both are modelled. First, the pairs in the object are a selection: with
-\code{requireBothDetected = TRUE} every probability is taken given that
-both replicates reached the limit, and with \code{FALSE} given that at
-least one did. Second, a replicate that did not call a site its partner
-called is not a frequency of 0: its count is known only to lie below
-the limit. Such a pair is tested, with \code{requireBothDetected =
-FALSE}, on the smallest difference the observation allows, the reported
-frequency less the limit, and the probability that a replicate stays
-below the limit enters the likelihood from which the frequency is
-estimated. A frequency below \code{detectionLimit}, taken as count over
-depth, shows that the table was not cut there, and the limit is not
-applied to that pair.
-The limit is the caller's lower limit on the alternative allele; an
-upper limit that removed calls near fixation is not modelled.
+frequencies of at least \code{detectionLimit} affects the pairs in two
+ways, and both are modelled. First, the pairs in the object are a
+selection: with \code{requireBothDetected = TRUE} every probability is
+taken given that both replicates reached the limit, and with
+\code{FALSE} given that at least one did. Second, a replicate that did
+not call a site its partner called is not a frequency of 0: its count is
+known only to lie below the limit. Such a pair is tested, with
+\code{requireBothDetected = FALSE}, on the smallest difference the
+observation allows, the reported frequency less the limit, and the
+probability that a replicate stays below the limit enters the likelihood
+from which the frequency is estimated. A frequency below
+\code{detectionLimit}, taken as count over depth, shows that the table
+was not cut there, and the limit is not applied to that pair. The limit
+is the caller's lower limit on the alternative allele; an upper limit
+that removed calls near fixation is not modelled.
 
 \strong{What the test does not say.} A small p-value says that the two
 replicates differ by more than the model's sampling explains. It does
