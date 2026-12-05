@@ -1,3 +1,109 @@
+# WithinHostExperiment 1.1.3
+
+## Corrections
+
+* With `requireBothDetected = FALSE`, the warning of a sampling rule
+  says why calls made by one replicate were left untested: no
+  `detectionLimit`; a call below the limit, which is then not applied
+  to it; or no usable count or depth, as where the other replicate
+  recorded a depth of 0. It used to suggest a limit for all of them,
+  even when one had been given. The help pages of `ConcordanceRule()`
+  and of the `SamplingConcordanceRule` class now say that such a call
+  cannot be tested without a limit, nor with one if it lies below the
+  limit or the other replicate has a depth of 0.
+* `estimateOverdispersion()` evaluates the likelihood on a grid of
+  overdispersions and places the maximum between grid points with a
+  parabola, on the log scale, through the best point and its two
+  neighbours. When the best point was 0 or `1e-5`, the first two
+  points, it returned that point as it was, so an estimate of `1e-5`
+  meant only that the maximum lay somewhere between 0 and `1.45e-5`.
+  The maximum is now placed there too, by a parabola through the first
+  three points on the linear scale, both for the estimate and for the
+  resamples behind its interval. That estimate is 0 if the parabola
+  peaks at 0 or below, and at most `1.204e-5`, the geometric mean of
+  `1e-5` and `1.45e-5`, where the log-scale parabola takes over, so it
+  never drops as the maximum moves past that point. Other estimates are
+  unchanged, though an interval can shift where some of its resamples
+  fell on 0 or `1e-5`. The simulation benchmark
+  (`inst/scripts/concordance_benchmark/benchmark_results.md`) was run
+  again with the change: no estimate or interval limit moved by as much
+  as `5e-6`, and no conclusion changed.
+
+## Documentation
+
+* The help page of `estimateOverdispersion()` says how its interval
+  compared in simulation with two others. Bias-corrected percentiles of
+  the same resamples did no better overall. A profile likelihood, which
+  treats the pairs as independent, did a little better on average while
+  the samples shared one overdispersion and their sites were
+  independent, but much worse when the samples' overdispersions
+  differed, and worse the more the sites of a library were correlated.
+  The package therefore keeps its percentile interval.
+* `inst/scripts/benchmark_dependence.R` in the repository simulates two
+  kinds of dependence that the main benchmark leaves out: between the
+  pairwise tests of three replicates, and between the sites of a
+  library. It also compares the interval of `estimateOverdispersion()`
+  with bias-corrected percentiles and a profile likelihood. Given the
+  overdispersion the data were drawn with, the test of three replicates
+  rejected at most 4.3% of concordant sites at a nominal 5%, and with
+  the sites of a library correlated, the Benjamini-Hochberg adjustment
+  at 5% kept its false discovery rate between 3.2% and 3.8%. The
+  results are in section 10 of
+  `inst/scripts/concordance_benchmark/benchmark_results.md`.
+* `inst/scripts/analyse_seqc2_data.R` in the repository runs the
+  replicate test on measured data whose truth is known and whose
+  licence permits reuse: one assay of a study in which three
+  laboratories each made four libraries of every dilution of a
+  reference sample of human DNA with known variants.
+  `inst/scripts/prepare_seqc2_data.R` fetches the inputs. Two libraries
+  that one laboratory made of one dilution at one input hold a genuine
+  variant at one frequency, so every flag on them is a false one. With
+  the overdispersion estimated from the other laboratories' libraries
+  of the same sample and input, the test flagged 5.1% of 3,103 such
+  variant pairs at a nominal 5% and the binomial test 8.1%. The 5.1% is
+  2.0% where the variant is expected at 0.5% or below, near the lowest
+  frequency the assay calls, and 6.4% above; with a floor of 0.5% given
+  as the detection limit it is 4.7%. Of 1,266 variant pairs from
+  libraries of two dilutions, in which the same variants differ about
+  five-fold, the test flagged 97.9%, a tolerance of two points 44.8%
+  and the default of five points 14.5%. The variants of the diluting
+  sample itself, near one half or near fixation, were flagged more often
+  in the same libraries, 7.8%, and 6.3% with an overdispersion
+  estimated from variants of their own kind. The vignette sums these
+  results up; they are given in full in section 7 of
+  `inst/scripts/concordance_benchmark/benchmark_results.md`, and
+  `inst/scripts/README.md` gives the sources and licence of the data.
+* The help page of `estimateOverdispersion()` and the vignette say that
+  samples of different input or preparation can differ in
+  overdispersion, and that the value is then better estimated within
+  groups of similar samples and given by replicate group. They also name
+  two things that mislead the robust estimate. One is artefacts that
+  arise at a fixed rate per read in both libraries. Such artefacts agree
+  about as closely as binomial sampling allows, and where a caller
+  reports many of them they pull the estimate down; where they lie at
+  low frequencies, setting the calls below a floor to `NA` and giving the
+  floor as `detectionLimit` keeps them out. The other is samples that
+  differ in overdispersion, some of whose pairs the estimate sets aside
+  as unrelated. The help page adds that one value need not hold at every
+  frequency.
+* The help page of `calcReplicateConcordance()` and the vignette say why
+  flags can gather in one pair of replicates, or in one amplicon of a
+  pair: variants carried by the same genomes are read from the same
+  templates in an amplicon and move together, a fault in the preparation
+  of one library shifts all of its sites, and a sample tested with an
+  overdispersion several times too small for it is flagged at many of
+  its sites. Such flags point to the pair or to that amplicon rather
+  than to the sites.
+* The same help page and the vignette advise giving a caller's frequency
+  limit as `detectionLimit` even when only the calls both replicates made
+  are tested, and say how a limit on frequency, the only kind
+  `detectionLimit` describes, can be told from one on the number of
+  reads. They also advise putting each library's depth at the sites it
+  did not call, from a coverage table, into the `totalDepth` of a copy
+  of the object before calls made by one replicate are tested, since
+  the depth that otherwise stands in is too high where a library lost
+  coverage.
+
 # WithinHostExperiment 1.1.2
 
 ## Documentation

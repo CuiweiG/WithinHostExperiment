@@ -6,14 +6,17 @@
 ## the template is replaced by a value computed here from the tables in
 ## benchmark_values in that directory, and every {{table:name}} by a table
 ## built from them. It simulates and tests nothing. Run from the package
-## root of a clone, after benchmark_concordance.R, analyse_replicate_data.R,
-## measure_scaling.R, check_against_rmutil.R and check_against_deepsnv.R:
+## root of a clone, after benchmark_concordance.R, benchmark_dependence.R,
+## analyse_replicate_data.R, analyse_seqc2_data.R, measure_scaling.R,
+## check_against_rmutil.R and check_against_deepsnv.R:
 ##   Rscript inst/scripts/write_benchmark_notes.R
 ##
-## The script stops when a table it reads is missing, when a placeholder
-## has no value, and when a result that the vignette or the help page of
-## estimateOverdispersion() quotes from the benchmark is no longer the
-## recorded one.
+## Besides checking its inputs, the script stops when a placeholder has
+## no value, when one of the passages listed at its end, from the
+## vignette, the help page of estimateOverdispersion() and NEWS.md, is
+## missing or no longer agrees with the recorded values, and when the
+## recorded values no longer bear out one of the statements that it
+## checks.
 
 if (!file.exists("DESCRIPTION") ||
     read.dcf("DESCRIPTION", fields = "Package")[1, 1] !=
@@ -962,6 +965,837 @@ for (k in list(c("lvl", "of the template level"),
         "overdispersion", k[2L])))
 }
 
+## ---- Measured data: SEQC2 --------------------------------------------------------
+
+sq_values <- rd("seqc2_values")
+sq_val <- function(part, quantity) {
+    hit <- sq_values$value[sq_values$part == part &
+                               sq_values$quantity == quantity]
+    if (length(hit) != 1L)
+        stop("seqc2_values.csv: ", length(hit), " values for '", part, " / ",
+             quantity, "'")
+    x <- suppressWarnings(as.numeric(hit))
+    if (is.na(x)) stop("not a number: ", part, " / ", quantity)
+    x
+}
+sq_data <- function(q) sq_val("data", q)
+## a count in a sentence
+sq_count <- function(n) if (n == 0) "none" else if (n <= 10) c(
+    "one", "two", "three", "four", "five", "six", "seven", "eight",
+    "nine", "ten")[n] else n0(n)
+sq_cap <- function(s) paste0(toupper(substring(s, 1L, 1L)), substring(s, 2L))
+## a share, with a second decimal where one would print a count as 0.0%
+sq_pct <- function(x) if (x > 0 && x < 0.0005) pct(x, 2) else pct(x)
+sq_span <- function(lower, upper, d = 1) paste(pct(lower, d), "to",
+                                               pct(upper, d))
+## a bound that the text states as one: rounded outwards, so that the
+## sentence stays true of the value behind it
+sq_up <- function(x, d) ceiling(x * 10^d - 1e-9) / 10^d
+## a statement of the template that the values must bear out
+sq_holds <- function(ok, what)
+    if (!isTRUE(ok)) stop("seqc2: the template says that ", what)
+v$sq.vcfs <- n0(sq_data("VCF files"))
+v$sq.conditions <- n0(sq_data("conditions"))
+v$sq.calls <- n0(sq_data("calls"))
+v$sq.lowest <- pct(sq_data("lowest frequency called"), 3)
+v$sq.kp <- n0(sq_data("known positives inside the panel"))
+v$sq.kp.snv <- n0(sq_data("substitutions among them"))
+v$sq.kp.shared <- n0(sq_data(
+    "known positives called in every Sample B library"))
+v$sq.kp.aonly <- n0(sq_data("known positives called in no Sample B library"))
+v$sq.kp.class2 <- sq_count(sq_data("Sample A's own variants, Class-2"))
+v$sq.kp.adjacent <- sq_count(sq_data(
+    "Sample A's own variants next to another"))
+v$sq.ratio.df <- fx(sq_data("median frequency over Sample A's, Df"))
+v$sq.ratio.e <- fx_range(vapply(c("Ef", "EfIS", "Ep"), function(s)
+    sq_data(paste0("median frequency over Sample A's, ", s)), 0), 3)
+sq_out <- function(k) sq_data(paste("sites outside the known positives:", k))
+v$sq.out.bonly <- n0(sq_out("B only"))
+v$sq.out.spike <- n0(sq_out("spike-in"))
+v$sq.out.neg <- n0(sq_out("negative"))
+v$sq.out.unknown <- n0(sq_out("unknown"))
+stopifnot(sq_out("B only") + sq_out("spike-in") + sq_out("negative") +
+              sq_out("unknown") == sq_data("sites outside the known positives"))
+v$sq.b.sites <- n0(sq_data(
+    "known positives called in every Sample B library") + sq_out("B only"))
+v$sq.spike.min <- sq_count(sq_data(
+    "spike-in: least libraries at 50 ng calling a site"))
+v$sq.spike.else <- sq_count(sq_data(
+    "spike-in: most other diluted libraries calling a site"))
+v$sq.neg.share <- pct(sq_data("panel bases inside the known negatives") /
+                          sq_data("panel bases"), 0)
+sq_depth_of <- function(what) {
+    k <- sq_values[sq_values$part == "depth" &
+                       startsWith(sq_values$quantity, what), ]
+    stats::setNames(as.numeric(k$value), k$quantity)
+}
+sq_depth_rows <- sq_values[sq_values$part == "depth" & startsWith(
+    sq_values$quantity, "median depth of the calls,"), ]
+sq_depths <- as.numeric(sq_depth_rows$value)
+sq_depths_25 <- sq_depths[grepl(" 25$", sq_depth_rows$quantity)]
+stopifnot(length(sq_depths) == 6L, length(sq_depths_25) == 4L)
+## half a read rounds up, as a reader would round it
+sq_n <- function(x) n0(floor(x + 0.5))
+v$sq.depth <- paste(sq_n(min(sq_depths)), "to", sq_n(max(sq_depths)))
+v$sq.depth.25 <- paste(sq_n(min(sq_depths_25)), "to",
+                       sq_n(max(sq_depths_25)))
+## the template sets the depth at 25 ng beside the 4,700 unique fragments
+## of Deveson et al.
+sq_holds(min(sq_depths_25) > 3500 && max(sq_depths_25) < 5500,
+         "the depth at 25 ng is near 4,700")
+## the second pair of depths that each call carries, which is not used
+sq_depths2 <- sq_depth_of("median second depth of the calls,")
+stopifnot(length(sq_depths2) == 6L,
+          sq_val("depth", "calls with a second depth") == sq_data("calls"))
+v$sq.depth2 <- paste(sq_n(min(sq_depths2)), "to", sq_n(max(sq_depths2)))
+sq_level_of <- function(x) sub("^.*, ", "", names(x))
+sq_depths1 <- sq_depth_of("median depth of the calls,")
+stopifnot(identical(sq_level_of(sq_depths1), sq_level_of(sq_depths2)))
+sq_holds(all(sq_depths2 < sq_depths1),
+         "the second depth of a call is the smaller")
+## the called sites outside the target regions
+sq_off <- function(k)
+    sq_data(paste("called sites outside the target regions:", k))
+v$sq.sites <- n0(sq_data("called sites"))
+v$sq.off.sites <- sq_cap(sq_count(sq_data(
+    "called sites outside the target regions")))
+v$sq.off.calls <- n0(sq_data("calls at sites outside the target regions"))
+v$sq.off.b <- sq_count(sq_off("B only"))
+sq_holds(sq_off("B only") + sq_off("unknown") ==
+             sq_data("called sites outside the target regions") &&
+             sq_off("B only") == 1,
+         paste("the sites outside the target regions are one of Sample B's",
+               "and others of unknown status"))
+## how far the spike-in set rests on its rule
+sq_spike_if <- vapply(8:12, function(k) sq_data(sprintf(
+    "spike-in sites if called in at least %d libraries at 50 ng", k)), 0)
+v$sq.spike.if <- paste(n0(min(sq_spike_if)), "to", n0(max(sq_spike_if)))
+sq_holds(sq_data("spike-in sites called in a library not at 50 ng") == 0,
+         "no site of the spike-in is called in another library")
+stopifnot(sq_spike_if[3L] == sq_out("spike-in"))
+sq_both <- sq_val("pairs", "genuine pairs called by both, no floor, all")
+v$sq.pairs.both <- n0(sq_both)
+v$sq.pairs.one <- n0(sq_val("pairs",
+                            "genuine pairs called by one, no floor, all"))
+
+## Genuine site-pairs of one condition flagged, by criterion and level
+sq_rates <- rd("seqc2_rates")
+SQ_LEVELS <- c("Df 25", "Ef 10", "Ef 25", "EfIS 50", "Ep 25")
+SQ_B_RULE <- "Sample B's variants, other laboratories"
+sq_rows <- function(rule, stratum = "all", setting = "no floor",
+                    unit = "pair", decided = "pair", category = "genuine")
+    sq_rates[sq_rates$setting == setting & sq_rates$rule == rule &
+                 sq_rates$unit == unit & sq_rates$decided == decided &
+                 sq_rates$category %in% category &
+                 sq_rates$reported == "both" & sq_rates$stratum == stratum, ]
+sq_rate <- function(rule, stratum = "all", setting = "no floor",
+                    unit = "pair", decided = "pair", category = "genuine") {
+    k <- sq_rows(rule, stratum, setting, unit, decided, category)
+    if (nrow(k) != 1L)
+        stop("seqc2 rates: ", paste(setting, rule, unit, decided, category,
+                                    stratum, sep = " / "))
+    k
+}
+sq_tol <- rd("seqc2_tolerance")
+sq_beyond <- function(points, stratum = "all", unit = "pair") {
+    k <- sq_tol[sq_tol$unit == unit & sq_tol$stratum == stratum &
+                    abs(sq_tol$tolerance - points / 100) < 1e-9, ]
+    if (nrow(k) != 1L)
+        stop("seqc2 tolerance: ", paste(points, unit, stratum, sep = " / "))
+    k
+}
+sq_level <- function(L) paste("level", L)
+## a count with its share and interval; the interval takes the decimals
+## of the share
+sq_whole <- function(n, of, lower, upper) {
+    d <- if (n > 0 && n / of < 0.0005) 2 else 1
+    sprintf("%s of %s (%s; %s)", n0(n), n0(of), pct(n / of, d),
+            sq_span(lower, upper, d))
+}
+sq_tol_row <- function(points) {
+    a <- sq_beyond(points)
+    c(sq_whole(a$flagged, a$tested, a$lower, a$upper),
+      vapply(SQ_LEVELS, function(L)
+          sq_pct(sq_beyond(points, sq_level(L))$estimate), ""))
+}
+sq_test_row <- function(rule) {
+    a <- sq_rate(rule)
+    c(sq_whole(a$p_05, a$tested, a$lower, a$upper),
+      vapply(SQ_LEVELS, function(L) pct(sq_rate(rule, sq_level(L))$estimate),
+             ""))
+}
+sq_fdr_row <- function(rule) {
+    a <- sq_rate(rule)
+    c(sprintf("%s of %s (%s)", n0(a$fdr_05), n0(a$tested),
+              pct(a$fdr_05 / a$tested)),
+      vapply(SQ_LEVELS, function(L) {
+          k <- sq_rate(rule, sq_level(L))
+          pct(k$fdr_05 / k$tested)
+      }, ""))
+}
+sq_cells <- rbind(
+    "Fixed tolerance, 2 points" = sq_tol_row(2),
+    "Fixed tolerance, 5 points" = sq_tol_row(5),
+    "Binomial test, p at most 0.05" = sq_test_row("binomial"),
+    "Binomial test, FDR 5%" = sq_fdr_row("binomial"),
+    "Beta-binomial test, p at most 0.05" = sq_test_row("other laboratories"),
+    "Beta-binomial test, FDR 5%" = sq_fdr_row("other laboratories"),
+    "Beta-binomial, robust estimate of the level" =
+        sq_test_row("robust, level"),
+    "Beta-binomial, robust estimate of all calls" =
+        sq_test_row("robust, all calls"))
+colnames(sq_cells) <- c(
+    "All levels, with 95% Wilson interval",
+    vapply(SQ_LEVELS, function(L) sprintf("%s (%s)", L, n0(
+        sq_rate("binomial", sq_level(L))$tested)), ""))
+tab$sq.rates <- md_table(data.frame(Criterion = rownames(sq_cells), sq_cells,
+                                    check.names = FALSE))
+sq_other <- sq_rate("other laboratories")
+sq_binom <- sq_rate("binomial")
+v$sq.oth.pct <- pct(sq_other$estimate)
+v$sq.oth.ci <- sq_span(sq_other$lower, sq_other$upper)
+v$sq.oth.p01 <- pct(sq_other$p_01 / sq_other$tested)
+v$sq.oth.p10 <- pct(sq_other$p_10 / sq_other$tested)
+v$sq.bin.pct <- pct(sq_binom$estimate)
+v$sq.bin.p01 <- pct(sq_binom$p_01 / sq_binom$tested)
+v$sq.bin.p10 <- pct(sq_binom$p_10 / sq_binom$tested)
+sq_no_fdr <- sq_other$fdr_05 == 0 && sq_binom$fdr_05 == 0
+sq_holds(sq_no_fdr, paste("neither test flagged a genuine site-pair at a",
+                          "false discovery rate of 5%"))
+## the family of that adjustment, and narrower ones
+sq_family <- function(q) sq_val("family", q)
+v$sq.family <- n0(sq_family("tests adjusted together, no floor, pair"))
+v$sq.family.groups <- n0(sq_data("VCF files") / 2)
+v$sq.within.bin <- sq_count(sq_family(
+    "genuine pairs flagged at FDR 5% among themselves, binomial"))
+v$sq.within.oth <- sq_count(sq_family(
+    "genuine pairs flagged at FDR 5% among themselves, other laboratories"))
+v$sq.within.group.bin <- sq_count(sq_family(
+    "genuine pairs flagged at FDR 5% within a pair of libraries, binomial"))
+v$sq.within.group.oth <- sq_count(sq_family(paste(
+    "genuine pairs flagged at FDR 5% within a pair of libraries,",
+    "other laboratories")))
+v$sq.tol2.n <- sq_count(sq_beyond(2)$flagged)
+v$sq.tol5.n <- sq_count(sq_beyond(5)$flagged)
+v$sq.below2.pct <- pct(sq_val("tolerance", paste(
+    "genuine pairs of one condition with both frequencies below 2%")) /
+        sq_both, 0)
+v$sq.below5.pct <- pct(sq_val("tolerance", paste(
+    "genuine pairs of one condition with both frequencies below 5%")) /
+        sq_both, 0)
+
+## By the frequency the variant is expected to have in its own sample
+SQ_OWN <- c("up to 0.2%", "0.2% to 0.5%", "0.5% to 1%", "1% to 2%",
+            "2% to 5%", "above 5%")
+sq_own <- function(b) paste("expected in its own sample,", b)
+## a rate is printed where at least SQ_FEW site-pairs bear it
+SQ_FEW <- 50
+sq_band_cells <- function(stratum, setting) {
+    b <- sq_rows("binomial", stratum, setting)
+    o <- sq_rows("other laboratories", stratum, setting)
+    if (!nrow(b)) return(c("0", "--", "--"))
+    stopifnot(nrow(b) == 1L, nrow(o) == 1L, b$tested == o$tested)
+    if (b$tested < SQ_FEW) return(c(n0(b$tested), "--", "--"))
+    c(n0(b$tested), pct(b$estimate), pct(o$estimate))
+}
+sq_band_strata <- c(sq_own(SQ_OWN), "all")
+tab$sq.bands <- md_table(stats::setNames(data.frame(
+    c(SQ_OWN, "All"),
+    t(vapply(sq_band_strata, sq_band_cells, character(3L),
+             setting = "no floor")),
+    t(vapply(sq_band_strata, sq_band_cells, character(3L),
+             setting = "floor 0.5%")),
+    stringsAsFactors = FALSE),
+    c("Expected frequency", "Site-pairs", "Binomial test",
+      "Beta-binomial test", "Site-pairs, floor 0.5%",
+      "Binomial test, floor", "Beta-binomial test, floor")))
+SQ_BOTH_WAYS <- "sites and pairs of libraries"
+sq_limit <- function(set, end, how = SQ_BOTH_WAYS)
+    sq_val("resampling", paste0("share flagged, ", set, ", ", end,
+                                ", resampling ", how))
+sq_resampled <- function(set, how = SQ_BOTH_WAYS)
+    sq_span(sq_limit(set, "lower", how), sq_limit(set, "upper", how))
+sq_low <- sq_rate("other laboratories", sq_own("up to 0.5%"))
+sq_high <- sq_rate("other laboratories", sq_own("above 0.5%"))
+stopifnot(sq_low$tested + sq_high$tested == sq_both)
+v$sq.low.pct <- pct(sq_low$estimate)
+v$sq.low.n <- n0(sq_low$tested)
+v$sq.low.ci <- sq_resampled("pairs of one condition expected up to 0.5%",
+                            SQ_BOTH_WAYS)
+v$sq.high.pct <- pct(sq_high$estimate)
+v$sq.high.n <- n0(sq_high$tested)
+v$sq.high.ci <- sq_resampled("pairs of one condition expected above 0.5%",
+                             SQ_BOTH_WAYS)
+sq_holds(sq_low$estimate < 0.04 && sq_high$estimate > 0.055,
+         "the test is conservative at 0.5% or below and too ready above")
+sq_high_level <- function(L) sq_rate("other laboratories", paste0(
+    "level ", L, ", ", sq_own("above 0.5%")))
+v$sq.high.df <- pct(sq_high_level("Df 25")$estimate)
+v$sq.high.e <- pct_range(vapply(setdiff(SQ_LEVELS, "Df 25"), function(L)
+    sq_high_level(L)$estimate, 0))
+sq_holds(sq_high_level("Df 25")$tested >
+             0.8 * sq_rate("other laboratories", sq_level("Df 25"))$tested,
+         "few variants of the 20% dilution lie near the limit")
+sq_holds(all(vapply(setdiff(SQ_LEVELS, "Df 25"), function(L)
+    sq_high_level(L)$estimate, 0) > sq_high_level("Df 25")$estimate),
+    "the 4% dilutions are flagged more often above 0.5% than the 20% one")
+
+## Do the flags gather, and does the pairing matter?
+SQ_SET <- "pairs of one condition"
+v$sq.ci.sites <- sq_resampled(SQ_SET, "sites")
+v$sq.ci.groups <- sq_resampled(SQ_SET, "pairs of libraries")
+v$sq.ci.both <- sq_resampled(SQ_SET, SQ_BOTH_WAYS)
+## the template says that the flags gathered little
+sq_holds(sq_limit(SQ_SET, "upper") - sq_limit(SQ_SET, "lower") <
+             2 * (sq_other$upper - sq_other$lower),
+         "the flags gathered little")
+## and that the binomial test's excess outlasts the dependence
+SQ_BIN_SET <- "pairs of one condition, binomial test"
+v$sq.bin.ci.both <- sq_resampled(SQ_BIN_SET)
+sq_holds(sq_limit(SQ_BIN_SET, "lower") > 0.05,
+         "the binomial test's share stays above the nominal level")
+v$sq.resamples <- n0(sq_val("resampling",
+                            "resamples behind an interval of a share flagged"))
+v$sq.boot <- n0(sq_val("resampling",
+                       "resamples behind an interval of the overdispersion"))
+v$sq.sites.tested <- n0(sq_val("resampling", "genuine sites tested"))
+v$sq.flag.sites <- n0(sq_val("resampling", "genuine sites with a flag"))
+v$sq.flag.max <- n0(sq_val("resampling", "most flags at one site"))
+sq_genuine_pairs <- rd("seqc2_genuine_pairs")
+v$sq.groups <- n0(length(unique(sq_genuine_pairs$group)))
+stopifnot(nrow(sq_genuine_pairs) == sq_both,
+          length(unique(sq_genuine_pairs$id)) ==
+              sq_val("resampling", "genuine sites tested"))
+v$sq.group.range <- sq_span(
+    sq_val("resampling", "share flagged, lowest pair of libraries"),
+    sq_val("resampling", "share flagged, highest pair of libraries"))
+sq_six <- sq_rate("other laboratories", unit = "four")
+v$sq.six.pairs <- n0(sq_six$tested)
+v$sq.six.oth.pct <- pct(sq_six$estimate)
+v$sq.six.bin.pct <- pct(sq_rate("binomial", unit = "four")$estimate)
+
+## With a floor, and the four libraries as one group
+sq_floor <- sq_rate("other laboratories", setting = "floor 0.5%")
+v$sq.floor.pairs <- n0(sq_floor$tested)
+v$sq.floor.oth.pct <- pct(sq_floor$estimate)
+v$sq.floor.bin.pct <- pct(sq_rate("binomial",
+                                  setting = "floor 0.5%")$estimate)
+v$sq.floor.ci <- sq_resampled("pairs of one condition, floor 0.5%",
+                              SQ_BOTH_WAYS)
+sq_floor_bands <- do.call(rbind, lapply(SQ_OWN, function(b)
+    sq_rows("other laboratories", sq_own(b), "floor 0.5%")))
+sq_floor_bands <- sq_floor_bands[sq_floor_bands$tested >= SQ_FEW, ]
+v$sq.floor.band.range <- pct_range(sq_floor_bands$estimate)
+sq_floor_levels <- do.call(rbind, lapply(SQ_LEVELS, function(L)
+    sq_rate("other laboratories", sq_level(L), "floor 0.5%")))
+stopifnot(sum(sq_floor_levels$tested) == sq_floor$tested)
+v$sq.floor.level.range <- pct_range(sq_floor_levels$estimate)
+## the template sets these shares against the excess without the floor:
+## none of them may lie wholly above the nominal level
+sq_holds(sq_floor$lower <= 0.05 && sq_floor$upper >= 0.05 &&
+             all(sq_floor_bands$lower <= 0.05) &&
+             all(sq_floor_levels$lower <= 0.05),
+         "the floor leaves no excess over the nominal level")
+## the variants of the list's first class alone
+sq_class1 <- sq_rate("other laboratories", "first class of the list")
+v$sq.class1.pct <- pct(sq_class1$estimate)
+v$sq.class1.n <- n0(sq_class1$tested)
+sq_four <- sq_rate("other laboratories", unit = "four", decided = "site")
+sq_four_bin <- sq_rate("binomial", unit = "four", decided = "site")
+v$sq.four.sites <- n0(sq_four$tested)
+v$sq.four.oth.pct <- pct(sq_four$estimate)
+v$sq.four.bin.pct <- pct(sq_four_bin$estimate)
+v$sq.four.oth.fdr <- sq_count(sq_four$fdr_05)
+v$sq.four.bin.fdr <- sq_count(sq_four_bin$fdr_05)
+
+## Sample B's own variants. In the diluted samples the first rule gives
+## them the overdispersion of the minor variants; in Sample B's own
+## libraries, which hold none of those, it gives them that of the
+## variants that Sample B shares with Sample A
+SQ_B <- "Sample B's own"
+sq_b_rate <- function(rule, stratum = "diluted samples")
+    sq_rate(rule, stratum, category = SQ_B)
+sq_b_oth <- sq_b_rate("other laboratories")
+sq_b_own <- sq_b_rate(SQ_B_RULE)
+stopifnot(sq_b_oth$tested == sq_b_own$tested)
+v$sq.b.pairs <- n0(sq_b_oth$tested)
+v$sq.b.oth.pct <- pct(sq_b_oth$estimate)
+v$sq.b.bin.pct <- pct(sq_b_rate("binomial")$estimate)
+v$sq.b.own.pct <- pct(sq_b_own$estimate)
+## by the site's mean frequency over its libraries: below 80%, near one
+## half, or not, near fixation
+SQ_B_HALF <- "diluted samples, site below 80%"
+SQ_B_FIX <- "diluted samples, site at 80% or above"
+sq_b_half <- sq_b_rate("other laboratories", SQ_B_HALF)
+sq_b_fix <- sq_b_rate("other laboratories", SQ_B_FIX)
+stopifnot(sq_b_half$tested + sq_b_fix$tested == sq_b_oth$tested)
+v$sq.b.half.pairs <- n0(sq_b_half$tested)
+v$sq.b.fix.pairs <- n0(sq_b_fix$tested)
+v$sq.b.half.oth.pct <- pct(sq_b_half$estimate)
+v$sq.b.fix.oth.pct <- pct(sq_b_fix$estimate)
+v$sq.b.half.own.pct <- pct(sq_b_rate(SQ_B_RULE, SQ_B_HALF)$estimate)
+v$sq.b.fix.own.pct <- pct(sq_b_rate(SQ_B_RULE, SQ_B_FIX)$estimate)
+sq_holds(sq_b_half$estimate > sq_b_fix$estimate &&
+             sq_b_rate(SQ_B_RULE, SQ_B_HALF)$estimate >
+                 sq_b_rate(SQ_B_RULE, SQ_B_FIX)$estimate,
+         "Sample B's variants near one half are flagged the more often")
+sq_b_bf <- sq_b_rate("other laboratories", sq_level("Bf 25"))
+v$sq.b.bf.pairs <- n0(sq_b_bf$tested)
+v$sq.b.bf.oth.pct <- pct(sq_b_bf$estimate)
+v$sq.b.bf.own.pct <- pct(sq_b_rate(SQ_B_RULE, sq_level("Bf 25"))$estimate)
+sq_b_all <- sq_b_rate("other laboratories", "all")
+stopifnot(sq_b_all$tested == sq_b_oth$tested + sq_b_bf$tested)
+v$sq.b.all.pairs <- n0(sq_b_all$tested)
+v$sq.b.bf.groups <- sq_count(sq_data("VCF files") / 2 -
+                                 length(unique(sq_genuine_pairs$group)))
+## their site-pairs are of few sites, so the intervals resample the sites
+## and the pairs of libraries
+SQ_B_OTH_SET <- "Sample B's variants, overdispersion of the minor variants"
+SQ_B_OWN_SET <- "Sample B's variants, overdispersion of their own class"
+v$sq.b.oth.ci <- sq_resampled(SQ_B_OTH_SET)
+v$sq.b.own.ci <- sq_resampled(SQ_B_OWN_SET)
+sq_holds(sq_limit(SQ_B_OTH_SET, "lower") > 0.05,
+         paste("a value from minor variants is too small for Sample B's",
+               "variants"))
+sq_holds(sq_limit(SQ_B_OWN_SET, "lower") <= 0.05 &&
+             sq_b_own$estimate < sq_b_oth$estimate,
+         paste("a value from their own class brings Sample B's variants",
+               "to the nominal level"))
+
+## Pairs of two dilutions, which differ
+sq_un <- function(q) sq_val("unlike", q)
+sq_un_rate <- function(rule, stratum = "all", setting = "no floor")
+    sq_rate(rule, stratum, setting, unit = "unlike")
+sq_un_other <- sq_un_rate("other laboratories")
+sq_unlike_pairs <- rd("seqc2_unlike_pairs")
+v$sq.un.pairs <- n0(sq_un("pairs of libraries"))
+stopifnot(length(unique(sq_unlike_pairs$group)) == sq_un("pairs of libraries"))
+v$sq.un.sites <- n0(length(unique(sq_unlike_pairs$id)))
+v$sq.un.either <- n0(sq_un("genuine site-pairs called by either library"))
+v$sq.un.both <- n0(sq_un("genuine site-pairs called by both"))
+v$sq.un.first <- n0(sq_un(
+    "genuine site-pairs called by the 20% dilution alone"))
+v$sq.un.second <- sq_count(sq_un(
+    "genuine site-pairs called by the 4% dilution alone"))
+sq_fold <- sq_un("median ratio of the two frequencies, called by both")
+v$sq.un.fold <- fx(sq_fold, 1)
+## the template, the vignette and the news file say "about five-fold"
+sq_five_fold <- abs(sq_fold - 5) < 0.5
+sq_holds(sq_five_fold, "the pairs of two dilutions differ about five-fold")
+stopifnot(sq_un_other$tested == sq_un("genuine site-pairs called by both"))
+v$sq.un.oth.pct <- pct(sq_un_other$estimate)
+v$sq.un.oth.ci <- sq_span(sq_un_other$lower, sq_un_other$upper)
+v$sq.un.ci.both <- sq_resampled("pairs of two dilutions", SQ_BOTH_WAYS)
+v$sq.un.oth.fdr.pct <- pct(sq_un_other$fdr_05 / sq_un_other$tested)
+v$sq.un.passed <- n0(sq_un_other$tested - sq_un_other$p_05)
+v$sq.un.bin.pct <- pct(sq_un_rate("binomial")$estimate)
+v$sq.un.tol2.pct <- pct(sq_beyond(2, unit = "unlike")$estimate)
+v$sq.un.tol5.pct <- pct(sq_beyond(5, unit = "unlike")$estimate)
+v$sq.un.below2.pct <- pct(sq_val("tolerance", paste(
+    "genuine pairs of two dilutions with both frequencies below 2%")) /
+        sq_un_other$tested, 0)
+v$sq.un.below5.pct <- pct(sq_val("tolerance", paste(
+    "genuine pairs of two dilutions with both frequencies below 5%")) /
+        sq_un_other$tested, 0)
+sq_un_floor <- sq_un_rate("other laboratories", setting = "floor 0.5%")
+v$sq.un.floor.pairs <- n0(sq_un_floor$tested)
+v$sq.un.floor.oth.pct <- pct(sq_un_floor$estimate)
+## the family of the adjustment among these pairs, most of whose tests
+## are of true differences, and the level of one test among the tests of
+## the pairs of one condition
+sq_un_family <- sq_family("tests adjusted together, no floor, unlike")
+v$sq.un.family <- n0(sq_un_family)
+## (Sample B's own variants are the shared ones and those of B only, so
+## their row repeats two others)
+sq_un_all <- sq_rates[sq_rates$setting == "no floor" &
+                          sq_rates$rule == "other laboratories" &
+                          sq_rates$unit == "unlike" &
+                          sq_rates$stratum == "all" &
+                          sq_rates$category != SQ_B, ]
+stopifnot(sum(sq_un_all$tested) == sq_un_family)
+sq_holds(sum(sq_un_all$p_05) > 0.5 * sq_un_family,
+         "most tests of the pairs of two dilutions are of true differences")
+sq_strict <- sq_family("level of one test among those of the pairs")
+stopifnot(abs(sq_strict * sq_family(
+    "tests adjusted together, no floor, pair") - 0.05) < 1e-12)
+## the template prints the level as a multiple of 10^-6
+stopifnot(sq_strict >= 1e-6, sq_strict < 9.95e-6)
+v$sq.strict <- formatC(sq_strict * 1e6, format = "f", digits = 1)
+v$sq.un.strict.pct <- pct(sq_un_other$p_strict / sq_un_other$tested)
+## the shares the template quotes by band
+SQ_BANDS <- c("up to 0.5%", "0.5% to 1%", "1% to 2%", "2% to 5%", "above 5%")
+sq_band <- function(b) paste("expected in the 20% dilution,", b)
+SQ_LOW_BANDS <- c("up to 0.5%", "0.5% to 1%")
+sq_un_bands <- function(bands) do.call(rbind, lapply(bands, function(b)
+    sq_un_rate("other laboratories", sq_band(b))))
+sq_un_low <- sq_un_bands(SQ_LOW_BANDS)
+sq_un_top <- sq_un_bands(setdiff(SQ_BANDS, SQ_LOW_BANDS))
+stopifnot(sum(sq_un_low$tested) + sum(sq_un_top$tested) ==
+              sq_un_other$tested)
+v$sq.un.low.range <- sq_span(min(sq_un_low$estimate),
+                             max(sq_un_low$estimate), 0)
+v$sq.un.strict.low <- pct(sum(sq_un_low$p_strict) / sum(sq_un_low$tested), 0)
+v$sq.un.strict.high <- pct(sum(sq_un_top$p_strict) / sum(sq_un_top$tested),
+                           0)
+## the template says that almost all the pairs the test passed lie there
+sq_holds(sum(sq_un_low$tested - sq_un_low$p_05) >=
+             0.9 * (sq_un_other$tested - sq_un_other$p_05),
+         "the pairs of two dilutions that the test passed lie below 1%")
+v$sq.un.tol2.mid <- pct(sq_beyond(
+    2, "expected in the 20% dilution, 2% to 5%", "unlike")$estimate, 0)
+v$sq.un.tol5.top <- pct(sq_beyond(
+    5, "expected in the 20% dilution, above 5%", "unlike")$estimate, 0)
+## by the frequency a variant is expected to have in the 20% dilution
+sq_has_band <- vapply(SQ_BANDS, function(b)
+    any(sq_tol$unit == "unlike" & sq_tol$stratum == sq_band(b)), TRUE)
+sq_un_row <- function(stratum) {
+    o <- sq_un_rate("other laboratories", stratum)
+    c(n0(o$tested),
+      pct(sq_beyond(2, stratum, "unlike")$estimate),
+      pct(sq_beyond(5, stratum, "unlike")$estimate),
+      pct(sq_un_rate("binomial", stratum)$estimate),
+      pct(o$estimate), pct(o$p_strict / o$tested))
+}
+sq_un_cells <- t(vapply(c(sq_band(SQ_BANDS[sq_has_band]), "all"), sq_un_row,
+                        character(6L)))
+tab$sq.unlike <- md_table(stats::setNames(data.frame(
+    c(SQ_BANDS[sq_has_band], "All"), sq_un_cells, stringsAsFactors = FALSE),
+    c("Expected in the 20% dilution", "Site-pairs", "Tolerance, 2 points",
+      "Tolerance, 5 points", "Binomial test", "Beta-binomial test",
+      paste("Beta-binomial test, p at most 0.05 /", v$sq.family))))
+## the template says where the test passed pairs and where the tolerances
+## flagged none
+sq_un_sure <- SQ_BANDS[sq_has_band & SQ_BANDS %in% c("1% to 2%", "2% to 5%",
+                                                     "above 5%")]
+for (b in sq_un_sure)
+    if (sq_un_rate("other laboratories", sq_band(b))$estimate < 0.99)
+        stop("seqc2: the test flagged under 99% of the pairs of two ",
+             "dilutions expected ", b)
+for (b in SQ_BANDS[sq_has_band & SQ_BANDS %in% SQ_LOW_BANDS])
+    if (sq_beyond(2, sq_band(b), "unlike")$flagged != 0)
+        stop("seqc2: the two-point tolerance flagged a pair expected ", b)
+for (b in SQ_BANDS[sq_has_band & !SQ_BANDS %in% c("2% to 5%", "above 5%")])
+    if (sq_beyond(5, sq_band(b), "unlike")$flagged != 0)
+        stop("seqc2: the five-point tolerance flagged a pair expected ", b)
+
+## The overdispersion by level
+sq_est <- rd("seqc2_overdispersion")
+sq_rho <- function(setting, kind, unit) {
+    k <- sq_est[sq_est$setting == setting & sq_est$kind == kind &
+                    sq_est$unit == unit, ]
+    if (nrow(k) != 1L)
+        stop("seqc2 overdispersion: ", setting, " / ", kind, " / ", unit)
+    k
+}
+## two significant digits, trailing zeros kept (1.0, not 1)
+sq_e4 <- function(x) {
+    z <- signif(1e4 * x, 2)
+    ifelse(z == 0, "0", formatC(z, digits = 2, format = "fg", flag = "#"))
+}
+sq_ci <- function(k) {
+    if (anyNA(c(k$overdispersion, k$lower, k$upper)))
+        stop("seqc2 overdispersion: a limit is missing for ", k$kind, " / ",
+             k$unit)
+    sprintf("%s (%s to %s)", sq_e4(k$overdispersion), sq_e4(k$lower),
+            sq_e4(k$upper))
+}
+## the conditions of a level, named as SampleEf_ROC2_ST10_25ng
+sq_cond_level <- function(cond)
+    paste(sub("^Sample([A-Za-z]+)_ROC2_.*$", "\\1", cond),
+          sub("^.*_([0-9]+)ng$", "\\1", cond))
+sq_loo_range <- function(setting, L) {
+    k <- sq_est[sq_est$kind == "other laboratories" &
+                    sq_est$setting == setting, ]
+    x <- k$overdispersion[sq_cond_level(k$unit) == L]
+    stopifnot(length(x) == 3L)
+    paste(sq_e4(min(x)), "to", sq_e4(max(x)))
+}
+sq_col <- function(f) vapply(SQ_LEVELS, f, "")
+tab$sq.rho <- md_table(data.frame(
+    Level = SQ_LEVELS,
+    `Site-pairs` = sq_col(function(L)
+        n0(sq_rho("no floor", "level", L)$n_pairs)),
+    `No floor` = sq_col(function(L) sq_ci(sq_rho("no floor", "level", L))),
+    `Other laboratories` = sq_col(function(L) sq_loo_range("no floor", L)),
+    `Site-pairs, floor 0.5%` = sq_col(function(L)
+        n0(sq_rho("floor 0.5%", "level", L)$n_pairs)),
+    `Floor as the limit` = sq_col(function(L)
+        sq_ci(sq_rho("floor 0.5%", "level", L))),
+    `Other laboratories, floor` = sq_col(function(L)
+        sq_loo_range("floor 0.5%", L)),
+    `Robust, all calls of the level` = sq_col(function(L)
+        sq_e4(sq_rho("no floor", "robust, level", L)$overdispersion)),
+    check.names = FALSE))
+sq_varmult <- vapply(SQ_LEVELS, function(L)
+    sq_rho("floor 0.5%", "level", L)$variance_multiple, 0)
+v$sq.varmult <- fx_range(sq_varmult)
+v$sq.varmult.nofloor <- fx_range(vapply(SQ_LEVELS, function(L)
+    sq_rho("no floor", "level", L)$variance_multiple, 0), 1)
+## the template says that these libraries add little spread
+sq_little <- max(sq_varmult) < 2
+sq_holds(sq_little, "these libraries add little spread to binomial sampling")
+## what the template says of the input, and of the floor
+sq_lv <- function(L, setting = "floor 0.5%") sq_rho(setting, "level", L)
+sq_holds(sq_lv("Ef 10")$lower > sq_lv("Ef 25")$upper,
+         "the 4% dilution had more overdispersion from 10 ng than from 25 ng")
+sq_holds(sq_lv("EfIS 50")$upper >= sq_lv("Ef 25")$lower &&
+             sq_lv("EfIS 50")$lower <= sq_lv("Ef 25")$upper,
+         "the interval at 50 ng overlaps that at 25 ng")
+sq_holds(all(vapply(setdiff(SQ_LEVELS, "Df 25"), function(L)
+    sq_lv(L, "no floor")$overdispersion < sq_lv(L)$overdispersion, TRUE)),
+    "the estimates of the 4% dilutions are lower without the floor")
+v$sq.rho.efis.nofloor <- sq_ci(sq_rho("no floor", "level", "EfIS 50"))
+v$sq.spike.rho <- sq_ci(sq_rho("no floor", "spike-in", "EfIS 50"))
+sq_spike <- sq_rate("other laboratories", category = "spike-in")
+v$sq.spike.pairs <- n0(sq_spike$tested)
+v$sq.spike.pct <- pct(sq_spike$estimate)
+## the classes of site
+sq_all <- function(kind) sq_rho("no floor", kind, "all")$overdispersion
+v$sq.rho.bhalf <- sq_e4(sq_all("shared near one half"))
+v$sq.rho.bfix <- sq_e4(sq_all("shared near fixation"))
+v$sq.rho.bonly <- sq_e4(sq_all("B only"))
+v$sq.rho.diluted <- sq_e4(sq_all("diluted samples"))
+sq_holds(min(sq_all("shared near one half"), sq_all("shared near fixation"),
+             sq_all("B only")) > sq_all("diluted samples"),
+         "Sample B's variants have the larger overdispersion")
+## without the truth
+sq_robust <- sq_est[sq_est$method == "robust", ]
+sq_holds(nrow(sq_robust) > 0L && all(sq_robust$unrelated_share == 0),
+         "the robust estimate set no pair aside")
+v$sq.rho.robust <- sq_e4(sq_all("robust, all calls"))
+v$sq.robust.ratio <- fx(sq_all("robust, all calls") /
+                            sq_all("diluted samples"))
+sq_robust_level <- vapply(SQ_LEVELS, function(L)
+    sq_rho("no floor", "robust, level", L)$overdispersion /
+        sq_rho("no floor", "level", L)$overdispersion, 0)
+v$sq.robust.level.ratio <- fx_range(sq_robust_level, 1)
+sq_by_level <- function(rule) vapply(SQ_LEVELS, function(L)
+    sq_rate(rule, sq_level(L))$estimate, 0)
+v$sq.rob.all.pct <- pct(sq_rate("robust, all calls")$estimate)
+v$sq.rob.all.range <- pct_range(sq_by_level("robust, all calls"))
+v$sq.rob.level.pct <- pct(sq_rate("robust, level")$estimate)
+v$sq.rob.level.range <- pct_range(sq_by_level("robust, level"))
+
+## The sites inside Sample A's known negatives
+sq_neg <- rd("seqc2_negative_sites")
+stopifnot(nrow(sq_neg) == sq_out("negative"))
+sq_negative <- function(q) sq_val("negative", q)
+v$sq.neg.one <- sq_cap(n0(sq_negative("sites called by one library alone")))
+v$sq.neg.b <- n0(sq_negative(
+    "sites called by some but not all Sample B libraries"))
+v$sq.neg.onlyis <- n0(sq_negative(
+    "sites called in libraries at 50 ng alone"))
+sq_recur <- sq_neg[sq_neg$libraries >= 10, ]
+stopifnot(nrow(sq_recur) ==
+              sq_negative("sites called by ten libraries or more"),
+          nrow(sq_recur) > 0L)
+## the template says that two of these sites are adjacent bases
+sq_recur_at <- strsplit(sq_recur$id, ":", fixed = TRUE)
+sq_recur_chr <- vapply(sq_recur_at, `[`, "", 1L)
+sq_recur_pos <- as.integer(vapply(sq_recur_at, `[`, "", 2L))
+sq_holds(sum(vapply(seq_along(sq_recur_pos), function(i)
+    any(sq_recur_chr == sq_recur_chr[i] &
+            abs(sq_recur_pos - sq_recur_pos[i]) == 1L), TRUE)) == 2L,
+    "two of the recurrent sites in the known negatives are adjacent")
+tab$sq.negative <- md_table(data.frame(
+    Site = sub("^(chr[^:]+):([0-9]+):([A-Z]):([A-Z])$", "\\1:\\2 \\3>\\4",
+               sq_recur$id),
+    `Libraries, of 72` = n0(sq_recur$libraries),
+    `Sample B libraries, of 12` = n0(sq_recur$sample_b_libraries),
+    Laboratories = n0(sq_recur$laboratories),
+    `Frequency` = paste(pct(sq_recur$lowest_frequency, 2), "to",
+                        pct(sq_recur$highest_frequency, 2)),
+    check.names = FALSE))
+## the template says that the test flagged no pair at these sites
+SQ_RULES <- c("binomial", "other laboratories", "robust, level",
+              "robust, all calls")
+for (ru in c(SQ_RULES, SQ_B_RULE))
+    if (sq_rate(ru, category = "negative")$p_05 != 0)
+        stop("seqc2: a pair at a negative site was flagged under '", ru, "'")
+v$sq.neg.both.recurrent <- n0(sq_negative(
+    "pairs called by both, at sites of ten libraries or more"))
+v$sq.neg.max <- pct(sq_up(sq_negative(
+    "pairs called by both, highest frequency"), 3), 1)
+
+## What each criterion keeps
+sq_crit <- rd("seqc2_criteria")
+SQ_CRITERIA <- c(
+    "no replicate rule (union)" = "No replicate rule (union)",
+    "intersection" = "Intersection",
+    "intersection, both at least 0.5%" = "Intersection, both at least 0.5%",
+    "intersection, both at least 1%" = "Intersection, both at least 1%",
+    "intersection, within 2 points" = "Intersection, within 2 points",
+    "intersection, within 5 points" = "Intersection, within 5 points",
+    "intersection, then the test at FDR 5%, other laboratories" =
+        "Intersection, then the test at FDR 5%")
+sq_kept_n <- function(categories, prefix = "kept_")
+    vapply(names(SQ_CRITERIA), function(cr) {
+        k <- sq_crit[sq_crit$criterion == cr, ]
+        if (nrow(k) != 1L) stop("seqc2 criteria: ", cr)
+        sum(unlist(k[paste0(prefix, categories)]))
+    }, 0)
+sq_kept <- function(categories) n0(sq_kept_n(categories))
+sq_total <- function(categories) n0(sq_kept_n(categories, "of_")[1L])
+tab$sq.criteria <- md_table(stats::setNames(data.frame(
+    unname(SQ_CRITERIA), sq_kept("genuine"),
+    sq_kept(c("shared", "B.only")), sq_kept("spike.in"),
+    sq_kept("negative"), sq_kept("unknown"), stringsAsFactors = FALSE),
+    c("Site-pairs kept",
+      paste0("Genuine minor (of ", sq_total("genuine"), ")"),
+      paste0("Sample B's own (of ", sq_total(c("shared", "B.only")), ")"),
+      paste0("Spike-in (of ", sq_total("spike.in"), ")"),
+      paste0("In known negatives (of ", sq_total("negative"), ")"),
+      paste0("Unknown (of ", sq_total("unknown"), ")"))))
+## the tolerances on Sample B's own variants, which the two libraries of
+## a pair hold at one frequency
+sq_b_kept <- sq_kept_n(c("shared", "B.only"))
+stopifnot(sq_b_kept[["intersection"]] == sq_b_all$tested)
+sq_b_beyond <- function(points) 1 - sq_b_kept[[sprintf(
+    "intersection, within %d points", points)]] / sq_b_all$tested
+v$sq.b.tol2.pct <- pct(sq_b_beyond(2L))
+v$sq.b.tol5.pct <- pct(sq_b_beyond(5L))
+sq_holds(sq_b_beyond(2L) > 0.05 && sq_b_beyond(5L) < 0.01,
+         "two points flag many of Sample B's variants and five points few")
+v$sq.neg.pairs <- sq_total("negative")
+v$sq.neg.both <- n0(sq_crit$kept_negative[sq_crit$criterion ==
+                                              "intersection"])
+
+## Libraries as wholes
+sq_shift <- function(q) sq_val("shifts", q)
+stopifnot(sq_shift("pairs of libraries") ==
+              length(unique(sq_genuine_pairs$group)))
+v$sq.shift.low <- fx(sq_shift("pooled ratio of frequencies, lowest"))
+v$sq.shift.high <- fx(sq_shift("pooled ratio of frequencies, highest"))
+v$sq.shift.n3 <- sq_count(sq_shift("pairs beyond 3 standard errors"))
+v$sq.shift.n2 <- sq_count(sq_shift("pairs beyond 2 standard errors"))
+v$sq.shift.ms <- fx(sq_shift("mean square of the standard errors"), 1)
+v$sq.shift.far <- pct(sq_shift(
+    "share flagged, pairs beyond 2 standard errors"))
+v$sq.shift.near <- pct(sq_shift("share flagged, other pairs"))
+## the template says that a shift of a whole library is under a tenth
+sq_holds(sq_shift("pooled ratio of frequencies, lowest") > 0.9 &&
+             sq_shift("pooled ratio of frequencies, highest") < 1.1,
+         "two libraries of a pair differ by under a tenth as wholes")
+
+## ---- Dependence --------------------------------------------------------------------
+
+## three replicates
+d3 <- rd("dep_three_replicates")
+v$dep.three.per_cell <- n0(max(d3$tested))
+v$dep.three.depths <- and(n0(sort(unique(d3$n))))
+v$dep.three.freqs <- and(pct(sort(unique(d3$p)), 0))
+v$dep.three.rhos <- and(sg(sort(unique(d3$rho)), 2))
+v$dep.three.05 <- pct_range(d3$three_05, 1)
+v$dep.two.05 <- pct_range(d3$two_05, 1)
+v$dep.three.01 <- pct_range(d3$three_01, 1)
+v$dep.two.01 <- pct_range(d3$two_01, 1)
+v$dep.three.gap <- fx(100 * stats::median(d3$two_05 - d3$three_05), 1)
+## the standard error of a cell's rate at 1%, in points
+v$dep.three.se01 <- fx(100 * sqrt(0.01 * 0.99 / max(d3$tested)), 2)
+## the text calls the rule conservative at 5%; at 1% and 10% no cell may
+## lie more than two standard errors above the level
+allowed <- function(a) a + 2 * sqrt(a * (1 - a) / d3$tested)
+if (any(d3$three_05 > 0.05) || any(d3$three_01 > allowed(0.01)) ||
+    any(d3$three_10 > allowed(0.10)) ||
+    stats::median(d3$two_05 - d3$three_05) <= 0)
+    stop("dep_three_replicates.csv: the rule is no longer conservative")
+## sites that share a library
+dl <- rd("dep_shared_library")
+dl <- dl[order(dl$corr), ]
+v$dep.shared.samples <- n0(dl$n_samples[1L])
+v$dep.shared.sites <- n0(dl$n_sites[1L])
+v$dep.shared.contam <- pct(dl$contam[1L], 0)
+v$dep.shared.rho <- sg(dl$rho[1L], 2)
+v$dep.shared.corr <- paste(fx(min(dl$corr), 0), "to", fx(max(dl$corr), 2))
+v$dep.shared.null <- pct_range(dl$null_rate_05, 1)
+v$dep.shared.fdr <- pct_range(dl$fdr, 1)
+v$dep.shared.power <- pct_range(dl$power, 0)
+v$dep.shared.above.lo <- pct(dl$fdp_above_10[1L], 1)
+v$dep.shared.above.hi <- pct(dl$fdp_above_10[nrow(dl)], 1)
+## the text says the false discovery rate is held and only the spread of
+## the false discovery proportion grows, at each step of the correlation
+if (max(dl$fdr) > 0.05 || any(diff(dl$fdp_above_10) <= 0))
+    stop("dep_shared_library.csv: the text no longer describes the results")
+## the interval of the estimate: on the data sets of part B ...
+ib <- rd("dep_interval_part_b")
+ib <- ib[ib$rho > 0, ]
+## the text says the package's interval is the one part B computed
+if (!isTRUE(all.equal(ib$cover_pct,
+                      s$robust_cover[match(ib$scenario, s$scenario)])))
+    stop("dep_interval_part_b.csv: the percentile interval is not part B's")
+hom <- ib[ib$rho_spread == 1, ]
+spr <- ib[ib$rho_spread > 1, ]
+spr <- spr[order(match(spr$design, c("none", "both", "either"))), ]
+## the text has one scenario of spread overdispersions without a limit and
+## one with, around one centre and over one range
+if (nrow(spr) != 2L || spr$design[1L] != "none" || spr$design[2L] == "none" ||
+    length(unique(spr$rho)) != 1L || length(unique(spr$rho_spread)) != 1L ||
+    length(unique(hom$contam[hom$contam > 0])) != 1L)
+    stop("dep_interval_part_b.csv: the scenarios are not those the text names")
+v$dep.int.spread.fold <- n0(spr$rho_spread[1L]^2)
+v$dep.int.spread.centre <- sg(spr$rho[1L], 2)
+cover_cells <- function(r) c(pct_range(r$cover_pct, 1),
+                             pct_range(r$cover_bc, 1),
+                             pct_range(r$cover_prof, 1))
+groups <- stats::setNames(
+    list(hom[hom$contam == 0, ], hom[hom$contam > 0, ], spr),
+    c("One overdispersion, no discordant pairs",
+      paste("One overdispersion,", pct(hom$contam[hom$contam > 0][1L], 0),
+            "of pairs discordant"),
+      paste0("Overdispersions spread over a ", v$dep.int.spread.fold,
+             "-fold range")))
+tab$dep.int.b <- md_table(stats::setNames(data.frame(
+    names(groups), n0(vapply(groups, nrow, 1L)),
+    t(vapply(groups, cover_cells, character(3))), row.names = NULL),
+    c("Data sets", "Scenarios", "Percentile (the package's)",
+      "Bias-corrected", "Profile likelihood")))
+v$dep.int.hom.prof <- pct(mean(hom$cover_prof), 1)
+v$dep.int.hom.pct <- pct(mean(hom$cover_pct), 1)
+v$dep.int.spread.prof.none <- pct(spr$cover_prof[1L], 1)
+v$dep.int.spread.prof.limit <- pct(spr$cover_prof[2L], 1)
+v$dep.int.spread.pct.none <- pct(spr$cover_pct[1L], 1)
+v$dep.int.spread.pct.limit <- pct(spr$cover_pct[2L], 1)
+v$dep.int.pct.all <- pct_range(ib$cover_pct, 1)
+v$dep.int.prof.all <- pct_range(ib$cover_prof, 1)
+## ... and on data sets whose sites share a library
+is <- rd("dep_interval_shared")
+is <- is[order(is$corr), ]
+v$dep.int.shared.sites <- n0(is$n_sites[1L])
+v$dep.int.shared.rho <- sg(is$rho[1L], 2)
+tab$dep.int.shared <- md_table(data.frame(
+    `Correlation` = fx(is$corr, 2),
+    `Percentile (the package's)` = pct(is$cover_pct, 1),
+    `Bias-corrected` = pct(is$cover_bc, 1),
+    `Profile likelihood` = pct(is$cover_prof, 1),
+    `Median upper over lower, percentile` = fx(exp(is$width_pct), 2),
+    `Median upper over lower, profile` = fx(exp(is$width_prof), 2),
+    check.names = FALSE))
+v$dep.int.shared.prof.lo <- pct(is$cover_prof[1L], 1)
+v$dep.int.shared.prof.hi <- pct(is$cover_prof[nrow(is)], 1)
+v$dep.int.shared.corr.max <- fx(is$corr[nrow(is)], 2)
+v$dep.int.shared.pct <- pct_range(is$cover_pct, 1)
+## bias-corrected against plain percentiles, scenario by scenario
+bc_gap <- c(ib$cover_bc - ib$cover_pct, is$cover_bc - is$cover_pct)
+v$dep.int.bc.gap <- pp(max(abs(bc_gap)), 1)
+## what the text and the help page of estimateOverdispersion() say of them:
+## bias-corrected percentiles above and below plain ones by a few points,
+## and no higher over all; the profile a little better with one
+## overdispersion and independent sites, much worse with spread
+## overdispersions, and worse the more the sites of a library are
+## correlated, at a constant width while the percentile interval widens
+int_holds <- max(abs(bc_gap)) <= 0.05 && any(bc_gap > 0) &&
+    any(bc_gap < 0) && mean(bc_gap) <= 0 &&
+    mean(hom$cover_prof) > mean(hom$cover_pct) &&
+    mean(hom$cover_prof - hom$cover_pct) <= 0.05 &&
+    all(spr$cover_prof < spr$cover_pct - 0.1) &&
+    is$corr[1L] == 0 && is$cover_prof[1L] > is$cover_pct[1L] &&
+    all(diff(is$cover_prof) < 0) &&
+    all(is$cover_prof[-1L] < is$cover_pct[-1L]) &&
+    all(diff(is$width_pct) > 0) &&
+    diff(range(is$width_prof)) < 0.1 * mean(is$width_prof)
+if (!int_holds)
+    stop("dep_interval_*.csv: the text no longer describes the results")
+
 ## ---- Cost --------------------------------------------------------------------------
 
 sc <- rd("scaling")
@@ -1053,7 +1887,10 @@ v$run.sim.parts <- sim$field("minutes by part")
 v$run.sim.workers <- sim$field("workers")
 v$run.cores <- sub(" / .*$", "", sim$field("cores \\(physical/logical\\)"))
 v$run.memory <- sim$field("memory")
-v$run.seed <- sub(" ;.*$", "", sim$field("seed"))
+## "seed: 20261128; detection limit: 0.02", as the script writes it; a
+## space before the semicolon is allowed too
+v$run.seed <- sub(" *;.*$", "", sim$field("seed"))
+stopifnot(grepl("^[0-9]+$", v$run.seed))
 v$run.sim.limit <- pct(as.numeric(sub("^.*detection limit: ", "",
                                       sim$field("seed"))), 0)
 v$run.r <- sub("^(R version [0-9.]+).*$", "\\1",
@@ -1071,9 +1908,15 @@ dsr <- session("deepsnv_session.txt")
 v$run.deepsnv.minutes <- fx(as.numeric(dsr$field("total minutes")), 1)
 v$run.deepsnv.workers <- dsr$field("workers")
 v$d.version <- dsr$field("deepSNV")
+depr <- session("dep_session.txt")
+v$run.dep.minutes <- fx(as.numeric(depr$field("total minutes")), 0)
+v$run.dep.workers <- depr$field("workers")
+sq_run <- session("seqc2_session.txt")
+v$run.seqc2.minutes <- fx(as.numeric(sq_run$field("total minutes")), 0)
+v$run.seqc2.workers <- sq_run$field("workers")
 ## the processor as the operating system identifies it
 v$run.cpu <- sim$field("processor")
-for (other in list(realrun, scale, dsr))
+for (other in list(realrun, scale, dsr, depr, sq_run))
     if (other$field("processor") != v$run.cpu)
         stop("the runs were not made on one machine")
 
@@ -1138,8 +1981,8 @@ message(length(unused), " values and tables were computed and not quoted.")
 
 ## ---- Numbers quoted elsewhere ----------------------------------------------------------
 
-## The vignette and one help page quote results of the benchmark. Each
-## entry below is a passage of their text, built from the recorded values
+## The vignette, one help page and NEWS.md quote results of the benchmark.
+## Each entry below is a passage of their text, built from the recorded values
 ## where it holds a number, and a condition on the recorded values where
 ## the passage puts a result in words. The script stops if a passage is
 ## missing or its condition fails, since the text and the recorded values
@@ -1223,7 +2066,65 @@ quote_check("vignette", sprintf(
     5 * round(mean(per_estimate) / 5)), max(per_test) < 3)
 quote_check("help", "of the order of a minute for a thousand pairs",
             min(per_estimate) >= 30 && max(per_estimate) <= 120)
+quote_check("help", paste(
+    "Bias-corrected percentiles of the same resamples did no better",
+    "overall. A profile likelihood, which treats the pairs as independent,",
+    "did a little better on average while the samples shared one",
+    "overdispersion and their sites were independent, but much worse when",
+    "the samples' overdispersions differed, and worse the more the sites",
+    "of a library were correlated."), int_holds)
 
+## the second dilution series, in the vignette and in NEWS.md
+texts[["news file"]] <- read_text("NEWS.md")
+quote_check("vignette",
+            "These libraries add little spread to binomial sampling",
+            sq_little)
+quote_check("vignette", sprintf(paste(
+    "the beta-binomial test at p at most 0.05 flagged %s of the %s variant",
+    "pairs that both libraries reported, and the binomial test %s"),
+    v$sq.oth.pct, v$sq.pairs.both, v$sq.bin.pct))
+quote_check("vignette", sprintf(paste(
+    "The %s is uneven: %s where the variant is expected at 0.5%% or below,",
+    "near the lowest frequency the assay calls, where two libraries that",
+    "both report a variant are those that both read it high, and %s above"),
+    v$sq.oth.pct, v$sq.low.pct, v$sq.high.pct))
+quote_check("vignette", sprintf(
+    "given as the detection limit the test flagged %s",
+    v$sq.floor.oth.pct))
+quote_check("vignette", paste(
+    "hold the same variants at frequencies that differ about five-fold"),
+    sq_five_fold)
+quote_check("vignette", sprintf(paste(
+    "Of the %s variant pairs that both such libraries reported the test",
+    "flagged %s, a tolerance of two points %s and the default of five",
+    "points %s"), v$sq.un.both, v$sq.un.oth.pct, v$sq.un.tol2.pct,
+    v$sq.un.tol5.pct))
+quote_check("vignette", sprintf(paste(
+    "were flagged more often in the same libraries: %s with the",
+    "overdispersion of the minor variants and %s with one estimated from",
+    "variants of their own kind"),
+    v$sq.b.oth.pct, v$sq.b.own.pct),
+    sq_b_own$estimate < sq_b_oth$estimate &&
+        sq_b_oth$estimate > sq_other$estimate)
+quote_check("news file", sprintf(paste(
+    "the test flagged %s of %s such variant pairs at a nominal 5%% and the",
+    "binomial test %s"), v$sq.oth.pct, v$sq.pairs.both, v$sq.bin.pct))
+quote_check("news file", sprintf(paste(
+    "The %s is %s where the variant is expected at 0.5%% or below, near the",
+    "lowest frequency the assay calls, and %s above; with a floor of 0.5%%",
+    "given as the detection limit it is %s"), v$sq.oth.pct, v$sq.low.pct,
+    v$sq.high.pct, v$sq.floor.oth.pct))
+quote_check("news file", sprintf(paste(
+    "Of %s variant pairs from libraries of two dilutions, in which the same",
+    "variants differ about five-fold, the test flagged %s, a tolerance of",
+    "two points %s and the default of five points %s"), v$sq.un.both,
+    v$sq.un.oth.pct, v$sq.un.tol2.pct, v$sq.un.tol5.pct), sq_five_fold)
+quote_check("news file", sprintf(paste(
+    "were flagged more often in the same libraries, %s, and %s with an",
+    "overdispersion estimated from variants of their own kind"),
+    v$sq.b.oth.pct, v$sq.b.own.pct),
+    sq_b_own$estimate < sq_b_oth$estimate &&
+        sq_b_oth$estimate > sq_other$estimate)
 ## the values of the README figures that the vignette repeats
 figure_values <- utils::read.csv(file.path("inst", "scripts", "readme_values",
     "readme_figure_values.csv"), colClasses = "character",
@@ -1293,5 +2194,5 @@ for (q in quoted) {
         stop("The recorded values no longer bear out this passage of the ",
              q$where, ":\n  ", q$passage)
 }
-message(length(quoted), " passages of the vignette and the help page ",
+message(length(quoted), " passages of the vignette, the help page and NEWS.md ",
         "agree with the recorded values.")

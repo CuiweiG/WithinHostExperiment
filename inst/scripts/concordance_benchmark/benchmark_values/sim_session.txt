@@ -1,13 +1,13 @@
 script: inst/scripts/benchmark_concordance.R 
 parts run: A,B,C,D,E
-started: 2026-11-28 16:05:46
-minutes by part: A 2.9, B 19.5, C 5.0, D 2.8, E 0.7
-total minutes: 35.0
+started: 2026-12-05 08:42:25
+minutes by part: A 4.0, B 26.9, C 6.0, D 4.1, E 0.7
+total minutes: 45.8
 workers: 80
 processor: AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD
 cores (physical/logical): 96 / 192
 memory: 288 GB
-seed: 20261128 ; detection limit: 0.02
+seed: 20261128; detection limit: 0.02
 
 R version 4.6.1 (2026-06-24 ucrt)
 Platform: x86_64-w64-mingw32/x64

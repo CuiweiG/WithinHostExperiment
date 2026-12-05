@@ -1,11 +1,12 @@
 # Replicate concordance against a sampling model: benchmark results
 
 `inst/scripts/write_benchmark_notes.R` writes this file from the tables
-in `benchmark_values/` beside it, which five scripts record:
-`benchmark_concordance.R` (simulation), `analyse_replicate_data.R`
-(measured data), `measure_scaling.R` (cost), and `check_against_rmutil.R`
-and `check_against_deepsnv.R` (reference implementations). No number
-below is typed by hand. Section 11 says how to repeat the runs.
+in `benchmark_values/` beside it, which seven scripts record:
+`benchmark_concordance.R` and `benchmark_dependence.R` (simulation),
+`analyse_replicate_data.R` and `analyse_seqc2_data.R` (measured data),
+`measure_scaling.R` (cost), and `check_against_rmutil.R` and
+`check_against_deepsnv.R` (reference implementations). Section 12 says
+how to repeat the runs.
 
 Three criteria are compared throughout. All three judge one statistic,
 the absolute difference between the frequencies of a call in two
@@ -35,22 +36,41 @@ What the results support:
    frequency (section 1); with the overdispersion estimated from each
    data set it rejected 3.8% to 5.4%, and 2.3% to 6.4% when
    15% of the pairs in the data were discordant (section 2). It is
-   conservative at a depth of 100 and near the detection limit.
+   conservative at a depth of 100 and near the detection limit. On the
+   genuine minor variants of the SEQC2 libraries, with the
+   overdispersion of other laboratories, it flagged 5.1%:
+   2.0% where the variant is expected at 0.5% or below, near
+   the lowest frequency the assay calls, and 6.4% above. With
+   a floor of 0.5% given as the detection limit it flagged
+   4.7% (section 7).
 2. **The binomial test does not hold its level once libraries add spread
    of their own.** At an overdispersion of 0.003 it rejected
    1% to 7% of concordant pairs at depth 100 and
    71% to 73% at depth 10,000. Of the dilution markers,
-   which are genuine, it flagged 82%.
+   which are genuine, it flagged 82%; of the genuine minor
+   variants of the SEQC2 libraries, whose overdispersion is small, it
+   flagged 8.1% at p ≤ 0.05 where the beta-binomial test
+   flagged 5.1% (section 7).
 3. **A fixed tolerance has no level to hold.** Two points flagged
    2% to 75% of concordant simulated pairs, depending on depth
    and frequency, and five points 0% to 49%. Of the genuine
    dilution markers two points flagged 41%, five points
    8%, and the beta-binomial test 4.1% at
-   p ≤ 0.05 and none after adjustment across sites.
+   p ≤ 0.05 and none after adjustment across sites. On the SEQC2
+   libraries, where most frequencies lie below 2%, two points flagged
+   one of the genuine site-pairs of one condition and five
+   points none; of the site-pairs of two dilutions, which
+   differ about five-fold, they flagged 44.8% and
+   14.5%, where the beta-binomial test flagged
+   97.9% (section 7).
 4. **The overdispersion can be estimated from replicate pairs, provided
    discordant pairs are set aside.** With 15% of pairs discordant the
    robust estimate was 0.82 to 1.20 times the truth; the plain
-   likelihood estimate was 2.2 to 24 times too large.
+   likelihood estimate was 2.2 to 24 times too large. The SEQC2
+   libraries do not try this: the robust estimate set no pair aside
+   there, and from all calls of a level, which mix classes of variant
+   that differ in overdispersion, it was 1.0 to 3.1 times
+   the estimate from the level's genuine minor variants (section 7).
 5. **Given the same overdispersion, the two-sample test of deepSNV
    reaches nearly the same decisions.** Without the detection limit, at
    0.05 the two decided alike on
@@ -60,35 +80,46 @@ What the results support:
    the markers less well, and with it deepSNV flagged
    30 of those genuine markers where this test flagged
    7 (section 9).
+6. **With three replicates, or with the sites of a library correlated,
+   the test still holds its level.** With three replicates it rejected
+   1.9% to 4.3% of concordant sites at a nominal 5%. With sites that
+   share a library, at correlations of 0 to 0.75, it rejected
+   4.7% to 5.0%, and the false discovery rate of the adjustment at
+   5% ranged from 3.2% to 3.8%, though the false discovery
+   proportion varied more from one data set to the next as the
+   correlation rose. Both simulations gave the test the overdispersion
+   the data were drawn with (section 10).
 
 What they do not support, and the limits found:
 
-6. **The interval of the estimate is too narrow.** The nominal 95%
+7. **The interval of the estimate is too narrow.** The nominal 95%
    interval covered the truth in 76% to 96% of data sets
-   (section 3).
-7. **One overdispersion for all samples is a poor model where template
-   number varies.** In the dilution series the overdispersion of the
-   markers rose 6.1-fold between Ct 23.6 and Ct 28. In
+   (section 3). A profile likelihood did worse once the samples differed
+   in overdispersion or the sites of a library were correlated, and
+   bias-corrected percentiles did no better overall (section 10).
+8. **One overdispersion for all samples is a poor model where template
+   number varies.** In the SARS-CoV-2 dilution series the overdispersion
+   of the markers rose 6.1-fold between Ct 23.6 and Ct 28. In
    simulation, with the samples' own overdispersions spread a
    hundredfold, the test with one estimated value rejected
    22.8% to 26.0% of the concordant pairs of the most dispersed third
    of samples and 0.1% to 0.2% of the least (section 4).
-8. **Within a narrow band of frequency the test ranks calls no better
+9. **Within a narrow band of frequency the test ranks calls no better
    than the raw difference does**, and between 5% and 10% slightly
    worse. Its gain in discrimination comes from setting calls of
    different frequency and depth on one scale (section 5).
-9. **The test cannot tell a genuine call that one replicate missed from
-   an artefact.** Read as a count below the detection limit, a silent
-   replicate rarely contradicts its partner, so nearly all such calls
-   pass; in the dilution series 7% of them were
-   reproducible. The intersection rule therefore stays the default
-   (sections 6 and 7).
-10. **How many of the 53 calls of Bendall *et al.* that differ
+10. **The test cannot tell a genuine call that one replicate missed
+    from an artefact.** Read as a count below the detection limit, a
+    silent replicate rarely contradicts its partner, so nearly all such
+    calls pass; in the SARS-CoV-2 dilution series 7% of
+    them were reproducible. The intersection rule therefore stays the
+    default (sections 6 and 7).
+11. **How many of the 53 calls of Bendall *et al.* that differ
     by more than two points are sampling noise cannot be read from the
     159 calls alone.** The answer runs from
     13 to 49 of 53 with
     the overdispersion assumed (section 8).
-11. **The check planned on transmission pairs is uninformative.** Too
+12. **The check planned on transmission pairs is uninformative.** Too
     few variants are shared for any replicate rule to be told from
     another (section 8).
 
@@ -377,11 +408,14 @@ samples (200 resamples here). Its nominal 95% covered the truth in
 (76% to 92% with no limit, 90% to 93% with one)
 and in 79% to 96% with them. It is too narrow, most where the
 estimate is biased, and should be read as a lower bound on the
-uncertainty. No correction was attempted.
+uncertainty. Section 10 compares it with two other intervals: a profile
+likelihood did worse once the samples differed in overdispersion or the
+sites of a library were correlated, and bias-corrected percentiles did
+no better overall.
 
 **Time.** Estimating by both methods with 200 resamples took a median of
-4 seconds per data set of about 150 pairs
-without a detection limit and 17 seconds with one, on
+7 seconds per data set of about 150 pairs
+without a detection limit and 23 seconds with one, on
 one core.
 
 ![The overdispersion estimated from the data](figures/sim_estimate.png)
@@ -472,17 +506,17 @@ as a multiple of the true one.*
 **Different between samples.** Two scenarios gave every sample an
 overdispersion of its own, log-uniform over a 100-fold
 range centred on 0.003, as differences in template number would. The
-one estimated value then stood at 1.21 times the
-centre without a limit and 1.36 with one, and the test
-rejected 10.1% and 8.7% of concordant
-pairs at 5%. The excess sits where the model is most wrong: by third of
-the samples' own overdispersion, the rate was 0.1% to 0.2% in the
-lowest third, 3.7% to 4.6% in the middle and 22.8% to 26.0% in
-the highest. A common value over-flags the samples with fewest
-templates and under-flags the rest. A value for each replicate group,
-which the functions accept, is the remedy where a covariate such as
-viral load is at hand; none is estimated per sample here, because a
-sample rarely has enough pairs of its own.
+one estimated value then stood at a median of 1.21
+times the centre without a limit and 1.36 with one, and
+the test rejected 10.1% and 8.7% of
+concordant pairs at 5%. The excess sits where the model is most wrong:
+by thirds of the samples' own overdispersion, the rate was
+0.1% to 0.2% in the lowest third, 3.7% to 4.6% in the middle and
+22.8% to 26.0% in the highest. A common value over-flags the samples
+with fewest templates and under-flags the rest. A value for each
+replicate group, which the functions accept, is the remedy where a
+covariate such as viral load is at hand; none is estimated per sample
+here, because a sample rarely has enough pairs of its own.
 
 ## 5. Discrimination between genuine variants and artefacts
 
@@ -668,7 +702,13 @@ only, against their frequency; the dashed line is the detection limit.
 replicate; solid, depth about 1,000; dashed, about 3,000. **c**, the
 overdispersion estimated under each reading, over the truth.*
 
-## 7. Measured data with known truth: dilution controls
+## 7. Measured data with known truth: dilution series
+
+Two dilution series carry variants whose truth is known: mixtures of
+SARS-CoV-2 sequenced as amplicons of RNA, and human DNA captured by a
+cancer panel.
+
+### SARS-CoV-2 dilution controls
 
 Farjo *et al.* (2024) spiked one SARS-CoV-2 sample, of the Alpha
 lineage, into another at nominal proportions of 50%, 10%, 5%, 2% and 1%
@@ -786,6 +826,393 @@ These are one dilution series from one laboratory, with three template
 levels and 171 comparisons. They show the size of the effect for
 one protocol; they do not make the overdispersion of another.
 
+### Human DNA: the SEQC2 liquid-biopsy study
+
+The SEQC2 Oncopanel Sequencing Working Group (Deveson *et al.* 2021)
+mixed a reference sample of DNA pooled from ten cancer cell lines
+(Sample A) into DNA of a cell line from a normal individual (Sample B)
+at 20% and at 4%, fragmented the mixtures, and had twelve laboratories
+sequence them with five assays; Gong *et al.* (2022) describe the
+deposited data. One assay is analysed here: the Roche AVENIO ctDNA
+Expanded Kit, a capture panel with molecular identifiers, which three
+of the laboratories ran and which the deposit names ROC2. Each made four
+libraries of each of six combinations of sample and input, called levels
+below: Sample B alone (Bf 25), the 20% dilution (Df 25) and the 4%
+dilution (Ef 25) from 25 ng of DNA; the 4% dilution from 10 ng (Ef 10);
+the 4% dilution with a synthetic spike-in control from 50 ng (EfIS 50);
+and the 4% dilution suspended in synthetic plasma and extracted from it,
+from 25 ng (Ep 25). A level at one laboratory is called a condition, so
+there are 72 libraries of 18 conditions. Every
+one of the 16,927 calls passed the assay's filters and carries its
+alternative and total depth; the calls reach down to 0.024%, and
+the files give no limit below which the assay does not call. The median
+total depth of the calls is 2,679 to 5,744 by level and 4,007 to 4,480
+at 25 ng, near the depth in unique fragments that Deveson *et al.* give
+for this assay at that input, about 4,700, so the counts are taken to
+be of molecules, duplicates removed. Each call carries a second,
+smaller pair of depths as well, of high-confidence reads by the files'
+own description, with medians of 1,074 to 1,406 by level; it is not used
+here. Four of the 950 sites called lie outside the
+target regions that the deposit gives (76 calls) and are
+kept: one is among the sites that every Sample B library
+calls, and the others are of unknown status.
+
+The truth comes from a second deposit: the variants of Sample A with
+their frequencies, and the regions in which it has none (Jones *et al.*
+2021). Of the 232 substitutions among the 235 known
+positives inside the assay's target regions, 55 are
+called in every Sample B library and so lie in both samples; none of
+the other 177 is called in any. Those 177 are
+minor variants of every library of the diluted samples, whether it
+calls them or not. Over a sample's calls of them, the median of the
+frequency called over the frequency in Sample A is 0.20 in
+the 20% dilution and 0.041 to 0.043 in the 4% dilutions, one median for
+each sample whatever its input; a variant's frequency in Sample A times
+the median of its sample is called its expected frequency below. The list
+places 16 of them in the second of its two classes, and
+four lie next to another of them and may be one event
+with it.
+
+These variants serve twice. Two libraries of one condition hold a
+genuine variant at one frequency, so every flag on such a pair is a
+false one; a library of the 20% dilution and one of the 4% dilution hold
+it at frequencies that differ about five-fold, so every flag on such a
+pair is right. Sample B's own variants are a third set: the
+55 it shares with Sample A and 18 further
+sites that every Sample B library calls are held at one frequency by
+the libraries of a condition too, near one half or near fixation. One
+site in one pair of libraries is called a site-pair, and the counts
+below are of site-pairs unless they are said to be of sites or of pairs
+of libraries.
+
+**Pairs of one condition.** The four libraries of a condition are
+tested as two disjoint pairs, as replicates are elsewhere in this
+benchmark, and as one group of four. Of the genuine site-pairs, both
+libraries called 3,103, at 171 sites in
+30 pairs of libraries, and one library 723.
+The overdispersion for the pairs of a condition is estimated from the
+genuine variants of the *other* two laboratories at the same level, so
+that no library is judged by a value fitted to it. Of the site-pairs
+that both libraries called, each criterion flagged:
+
+| Criterion | All levels, with 95% Wilson interval | Df 25 (1,013) | Ef 10 (395) | Ef 25 (549) | EfIS 50 (602) | Ep 25 (544) |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed tolerance, 2 points | 1 of 3,103 (0.03%; 0.01% to 0.18%) | 0.1% | 0.0% | 0.0% | 0.0% | 0.0% |
+| Fixed tolerance, 5 points | 0 of 3,103 (0.0%; 0.0% to 0.1%) | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| Binomial test, p at most 0.05 | 250 of 3,103 (8.1%; 7.2% to 9.1%) | 9.4% | 8.4% | 6.0% | 6.3% | 9.4% |
+| Binomial test, FDR 5% | 0 of 3,103 (0.0%) | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| Beta-binomial test, p at most 0.05 | 157 of 3,103 (5.1%; 4.3% to 5.9%) | 4.8% | 4.8% | 4.7% | 5.1% | 5.9% |
+| Beta-binomial test, FDR 5% | 0 of 3,103 (0.0%) | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| Beta-binomial, robust estimate of the level | 135 of 3,103 (4.4%; 3.7% to 5.1%) | 4.5% | 3.5% | 2.7% | 5.0% | 5.5% |
+| Beta-binomial, robust estimate of all calls | 163 of 3,103 (5.3%; 4.5% to 6.1%) | 6.5% | 6.8% | 2.6% | 3.8% | 6.1% |
+
+With the overdispersion of the other laboratories the test flagged
+5.1% of the genuine site-pairs at p ≤ 0.05, and
+1.0% and 9.9% at p ≤ 0.01 and 0.10. The binomial
+test flagged 8.1% (2.1% and 14.5%). The
+share of the beta-binomial test lies near the nominal one, but not
+evenly. By the expected frequency of the variant, the tests flagged:
+
+| Expected frequency | Site-pairs | Binomial test | Beta-binomial test | Site-pairs, floor 0.5% | Binomial test, floor | Beta-binomial test, floor |
+|---|---:|---:|---:|---:|---:|---:|
+| up to 0.2% | 306 | 2.3% | 0.7% | 0 | -- | -- |
+| 0.2% to 0.5% | 640 | 5.5% | 2.7% | 27 | -- | -- |
+| 0.5% to 1% | 940 | 9.0% | 6.0% | 647 | 5.7% | 3.4% |
+| 1% to 2% | 695 | 11.5% | 7.3% | 695 | 11.7% | 5.9% |
+| 2% to 5% | 372 | 8.9% | 6.7% | 372 | 8.9% | 5.9% |
+| above 5% | 150 | 6.7% | 4.0% | 150 | 6.7% | 2.7% |
+| All | 3,103 | 8.1% | 5.1% | 1,891 | 8.6% | 4.7% |
+
+Rates are given where at least 50 site-pairs bear them. Where the
+variant is expected at 0.5% or below, the beta-binomial test flagged
+2.0% of 946 site-pairs (0.8% to 3.6%) and above
+0.5% 6.4% of 2,157 (4.8% to 8.4%); the intervals
+are from 2,000 resamples of the sites and of the pairs of
+libraries at once. Near the lowest frequency the assay calls, the
+site-pairs that both libraries called are those in which both read
+high, and such pairs agree more closely than two samples of one
+frequency do, so the test is conservative there. The same selection
+lowers the overdispersion estimated from them, as the table of the
+overdispersion below shows, and that may be why the test flagged more
+than 5% further up, though the interval reaches the nominal level:
+above 0.5% it flagged 4.9% of the site-pairs of the 20%
+dilution, few of whose variants lie near that limit, and
+6.2% to 8.7% of those of the 4% dilutions by level. With every call
+below 0.5% dropped and 0.5% given to the estimate and to the test as
+the detection limit, so that both allow for the selection, the test
+flagged 4.7% of the 1,891 site-pairs left
+(3.2% to 6.5%), 2.7% to 5.9% by expected frequency and
+4.0% to 5.9% by level, and the binomial test
+8.6%.
+
+Neither test flagged a genuine site-pair at a false discovery rate of
+5%. The adjustment is the package's, across every site-pair tested in
+the object: 7,625 here, of every class of site and of all
+36 pairs of libraries, Sample B's among them. Adjusted
+within the 3,103 genuine site-pairs alone, the binomial
+test flagged three and the beta-binomial test
+none; adjusted within each pair of libraries,
+six and one. These libraries
+add too little to binomial sampling for the excess of the binomial
+test to outlast an adjustment over thousands of tests.
+
+The site-pairs are not independent, since 171 sites and
+30 pairs of libraries give all of them, but the flags
+gathered little. They fell on 88 of the sites, at most
+6 on one, and on 2.2% to 10.0% of the site-pairs of
+a pair of libraries. Over 2,000 resamples of the sites the
+95% interval of the share flagged was 4.3% to 5.8%, of the pairs of
+libraries 4.4% to 5.7%, and of both at once 3.8% to 6.4%, against
+4.3% to 5.9% for the Wilson interval, which takes the site-pairs as
+independent; the binomial test's share stays above the nominal level
+under the same resampling of both, at 6.4% to 9.7%. Nor does the
+share rest on which libraries were paired:
+over all six pairs of the four libraries of a condition the test
+flagged 5.1% of 9,279 site-pairs, the binomial
+test 7.8%; and with the variants of the list's second
+class left out it flagged 5.3% of the 2,787
+site-pairs of the two disjoint pairs. With the four libraries of a
+condition as one group, a site's p-value is its smallest pairwise
+p-value times the number of pairs tested. Of the 1,819
+cases of a genuine site in a condition that at least two of its
+libraries called, the test flagged 4.1% and the binomial
+test 7.4%; at a false discovery rate of 5% the test
+flagged none of them and the binomial test
+two.
+
+The fixed tolerances flagged one and none of the
+genuine site-pairs, which says nothing for them: in 83%
+of the site-pairs both frequencies lie below 2%, and in
+95% below 5%, where a tolerance of that size flags
+nothing whatever the libraries hold.
+
+**Sample B's own variants.** The 73 sites that every Sample
+B library calls are held at one frequency by the two libraries of every
+pair, and in the 30 pairs of libraries of the diluted samples
+both libraries called 2,190 such site-pairs. With the
+overdispersion of the minor variants at the other laboratories, as
+above, the test flagged 7.8% of them (5.8% to 10.1% over
+resamples of the sites and of the pairs of libraries at once) and the
+binomial test 10.1%. The excess lies mostly at the sites
+whose mean frequency over their libraries is below 80%, which are near
+one half: the test flagged 9.1% of their
+1,170 site-pairs and 6.3% of the
+1,020 at the sites near fixation. The overdispersion
+estimated from these variants themselves is larger than that of the
+minor variants. Over all libraries it was, × 10^-4, 1.2
+for the shared variants near one half, 0.61 for those near
+fixation and 0.94 for the variants of Sample B alone,
+against 0.50 for the minor variants of the diluted
+samples; these four values carry no interval. With the overdispersion
+estimated from Sample B's variants at the other two laboratories at the
+same level, the test flagged 6.3% (4.5% to 8.4%),
+7.5% near one half and 4.9% near
+fixation. A value estimated from minor variants is too small for
+variants near one half; with a value estimated from their own class the
+share came nearer the nominal level, which its interval reaches. The
+six pairs of Sample B's own libraries hold none of those
+minor variants, and the overdispersion given to them above is that of
+the variants Sample B shares with Sample A, at the other laboratories:
+the test flagged 6.2% of their 438
+site-pairs, and 5.5% with the value of all of Sample B's
+variants there. The tolerance of two points, which flagged one
+of the genuine minor site-pairs, flagged 9.2% of Sample B's
+2,628 site-pairs in all 36 pairs of
+libraries, since the sampling spread of a frequency is widest near one
+half, and five points 0.1%.
+
+**Pairs of two dilutions.** A library of the 20% dilution taken with
+the library of the same number of the 4% dilution, both from 25 ng at
+one laboratory, gives 12 pairs of libraries whose genuine
+variants differ about five-fold. Each pair was tested with the larger
+of its two conditions' overdispersions, the value less ready to flag
+it. Of 2,040 genuine site-pairs, both libraries called
+1,266, at 149 sites, with a median ratio of the
+two frequencies of 4.9; the library of the 20% dilution alone
+called 773 and that of the 4% dilution alone
+one, and the intersection rule fails those. Of the
+site-pairs both called, by the frequency the variant is expected to
+have in the 20% dilution, each criterion flagged:
+
+| Expected in the 20% dilution | Site-pairs | Tolerance, 2 points | Tolerance, 5 points | Binomial test | Beta-binomial test | Beta-binomial test, p at most 0.05 / 7,625 |
+|---|---:|---:|---:|---:|---:|---:|
+| up to 0.5% | 43 | 0.0% | 0.0% | 95.3% | 86.0% | 7.0% |
+| 0.5% to 1% | 247 | 0.0% | 0.0% | 95.1% | 92.7% | 17.0% |
+| 1% to 2% | 346 | 1.7% | 0.0% | 99.4% | 99.4% | 74.6% |
+| 2% to 5% | 330 | 79.1% | 0.9% | 100.0% | 100.0% | 95.2% |
+| above 5% | 300 | 100.0% | 60.3% | 100.0% | 100.0% | 100.0% |
+| All | 1,266 | 44.8% | 14.5% | 98.7% | 97.9% | 72.4% |
+
+The test flagged 97.9% of these site-pairs (Wilson interval
+97.0% to 98.6%; 96.3% to 99.2% over resamples of the sites and of
+the twelve pairs of libraries at once), and the binomial test
+98.7%. The 26 that the test passed lie almost
+all where the variant is expected below 1% in the 20% dilution, and so
+near 0.2% or below in the 4% dilution, where a library calls it only
+when it reads high: the test flagged 86% to 93% of those
+site-pairs and at least 99% of those expected above 1%. At a false
+discovery rate of 5% it flagged 97.8%, but the
+adjustment asks little of a family in which most tests are of true
+differences, as most of the 2,356 tests of these twelve pairs
+of libraries are. A difference that stood alone among concordant pairs
+would have to pass a far stricter level. At p ≤ 6.6 × 10^-6,
+which is 0.05 over the 7,625 tests of the pairs of one
+condition, the test still flagged 72.4% of the
+site-pairs: 16% of those expected at 1% or below in the
+20% dilution and 89% of those expected above.
+
+The tolerance of two points flagged 44.8% of the
+site-pairs of two dilutions and the default of five points
+14.5%. Two points flagged none expected below 1% and
+79% of those expected between 2% and 5%; five points
+flagged none expected below 2% and 60% of those expected
+above 5%. In 48% of the site-pairs both frequencies
+lie below 2% and in 75% below 5%, and there a
+five-fold difference passes a tolerance as surely as no difference
+does. With the floor of 0.5% as the limit the test flagged
+99.8% of the 564 site-pairs left.
+
+**The overdispersion and the input.** Overdispersion of the genuine
+variants, × 10^-4. The intervals are from 1,000 resamples of the
+six pairs of libraries of a level; the ranges are those of the three
+values that the other two laboratories gave for the conditions of a
+level, with which the tests above were made:
+
+| Level | Site-pairs | No floor | Other laboratories | Site-pairs, floor 0.5% | Floor as the limit | Other laboratories, floor | Robust, all calls of the level |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Df 25 | 1,013 | 0.82 (0.62 to 1.0) | 0.74 to 0.87 | 904 | 0.88 (0.69 to 1.1) | 0.79 to 0.96 | 0.84 |
+| Ef 10 | 395 | 1.3 (0.83 to 1.8) | 1.1 to 1.4 | 242 | 2.5 (0.86 to 3.9) | 1.9 to 3.0 | 1.7 |
+| Ef 25 | 549 | 0.14 (0 to 0.27) | 0.11 to 0.19 | 251 | 0.57 (0.29 to 0.82) | 0.54 to 0.60 | 0.42 |
+| EfIS 50 | 602 | 0.12 (0.031 to 0.20) | 0.081 to 0.18 | 241 | 0.26 (0 to 0.59) | 0.052 to 0.54 | 0.16 |
+| Ep 25 | 544 | 0.55 (0.37 to 0.75) | 0.38 to 0.63 | 253 | 0.91 (0.39 to 1.6) | 0.48 to 1.4 | 0.55 |
+
+These libraries add little spread to binomial sampling. With the floor
+given as the limit, the estimates imply a variance of a genuine count
+of 1.15 to 1.67 times the binomial one at each level's median depth,
+which also leaves little room for duplicates among the molecules
+counted. The 4% dilution had more overdispersion from 10 ng than from
+25 ng; the libraries from 50 ng, which carry the spike-in control, gave
+an interval that overlaps that of 25 ng. Without the floor the
+estimates of the 4% dilutions are lower, for the reason given above.
+
+A user has no list of genuine variants. The robust estimate, which is
+meant to set discordant pairs aside, set none aside in any of its fits
+here, so it is the likelihood estimate from every call that both
+libraries made. From all calls of all libraries it was
+0.47 × 10^-4, 0.93 times the estimate from
+the genuine variants of the diluted samples, a ratio that pools levels
+and classes of site whose values differ several-fold; from the calls of
+each level it was 1.0 to 3.1 times the level's own. With
+the single value the test flagged 5.3% of the genuine
+site-pairs, 2.6% to 6.8% by level, and with the values by level
+4.4%, 2.7% to 5.5% by level.
+
+**Other calls.** The libraries from 50 ng carry a synthetic spike-in
+control (Gong *et al.* 2022). The deposit does not list its sites, and
+they are taken here to be the 221 sites called in at least
+ten of those twelve libraries and in at most
+two of the 48 other diluted ones. None of them is called
+in any library from another input, and the count would be
+218 to 223 had any number of the twelve from eight up been asked
+for. They are a second set of genuine minor variants there. Their
+overdispersion, × 10^-4, was 0.097 (0 to 0.22) against
+0.12 (0.031 to 0.20) for Sample A's variants at that input; with the
+value of Sample A's variants in the other laboratories, the test flagged
+4.4% of their 1,323 site-pairs.
+
+Of the other sites called outside the known positives,
+135 lie inside Sample A's known negatives. Sample A has no
+variant there, but Sample B may have one that its libraries do not all
+call, so a call at such a site is an error, a variant of Sample B at a
+low frequency or, in the libraries from 50 ng, a site of the spike-in
+that fell short of the rule above. 115 of the sites were
+called by one library alone, 36 by some of the Sample B
+libraries and 31 in libraries from 50 ng alone. Those
+called by ten libraries or more are:
+
+| Site | Libraries, of 72 | Sample B libraries, of 12 | Laboratories | Frequency |
+|---|---:|---:|---:|---:|
+| chr5:112842500 A>C | 34 | 9 | 3 | 0.12% to 0.29% |
+| chr5:112838104 C>G | 26 | 6 | 3 | 0.08% to 0.26% |
+| chr5:112842501 G>T | 24 | 5 | 3 | 0.13% to 0.28% |
+
+Two of these sites are adjacent bases and may be one event. Both
+libraries called 25 of the 237 site-pairs at
+the sites inside the known negatives, 22 of them
+at the sites of the table and all below 0.4%, and neither test
+flagged one of them, whichever overdispersion the beta-binomial test was
+given. Whatever recurs at one low frequency in library after library, a
+variant or an error of the assay, is concordant, and no test of
+agreement removes it. The known negatives cover 21% of the
+target regions, so 348 sites remain of unknown status.
+What each criterion keeps, of the site-pairs of one condition that at
+least one library called:
+
+| Site-pairs kept | Genuine minor (of 3,826) | Sample B's own (of 2,628) | Spike-in (of 1,326) | In known negatives (of 237) | Unknown (of 1,285) |
+|---|---:|---:|---:|---:|---:|
+| No replicate rule (union) | 3,826 | 2,628 | 1,326 | 237 | 1,285 |
+| Intersection | 3,103 | 2,628 | 1,323 | 25 | 546 |
+| Intersection, both at least 0.5% | 1,891 | 2,628 | 1,285 | 0 | 258 |
+| Intersection, both at least 1% | 1,014 | 2,628 | 1,003 | 0 | 136 |
+| Intersection, within 2 points | 3,102 | 2,386 | 1,323 | 25 | 544 |
+| Intersection, within 5 points | 3,103 | 2,625 | 1,323 | 25 | 546 |
+| Intersection, then the test at FDR 5% | 3,103 | 2,628 | 1,323 | 25 | 546 |
+
+**Libraries as wholes.** Pooled over the genuine sites that both
+libraries of a pair called, the ratio of the two libraries' frequencies
+ran from 0.95 to 1.08. Whether one library read
+higher than the other at site after site was judged by a sum over those
+sites. At each, binomial sampling of one frequency would share the
+alternative reads of the two libraries between them in proportion to
+their depths; the second library's excess over that share was summed
+over the sites and divided by its standard error. The sum lay more than
+two standard errors from zero in three of the 30
+pairs and more than three in two of those, and the mean
+square of the 30 sums in standard errors was
+1.9, where
+binomial sampling gives 1 and the overdispersion estimated for single
+sites 1.1 to 1.4. If one library of a pair is shifted as a
+whole, it is by less than a tenth of a frequency, too little for a test
+of one site to see: in the pairs beyond two standard errors the test
+flagged 4.5% of the genuine site-pairs, in the others
+5.1%.
+
+![SEQC2](figures/seqc2.png)
+
+*Figure 9. The genuine minor variants of the SEQC2 libraries.
+**a**, frequencies in the two libraries of a pair, on logarithmic
+axes, for the site-pairs that both libraries called: pairs of one
+condition, by level, and pairs of the 20% with the 4% dilution
+(crosses), whose first library is that of the 20% dilution. **b**,
+site-pairs of one condition flagged at p ≤ 0.05, every one of them
+falsely, by the frequency expected in their sample (dashed, 5%); the
+beta-binomial test has the overdispersion of the other laboratories,
+and the open symbols are the runs with a floor of 0.5% given as the
+detection limit, shown where at least 50 site-pairs were left.
+**c**, site-pairs of two dilutions flagged, every one of them rightly,
+by the fixed tolerances and by the two tests at p ≤ 0.05. **d**,
+overdispersion by level, × 10^-4, without a floor and with the floor
+given as the limit. The intervals of **b** and **c** are 95% Wilson
+intervals, which take the site-pairs as independent; those of **d**
+are from resampling the pairs of libraries.*
+
+**What these data do not show.** The calls carry the caller's scores and
+strand support, so a library that made no call need not hold a count
+below any limit, and the test of calls that one library made alone
+cannot be checked here. Every pair is of two libraries that one
+laboratory made, and nothing here says how replicates of different
+laboratories, days or hands would agree. The pairs of
+two dilutions differ five-fold and say nothing of smaller differences,
+on which only the simulations bear. The overdispersion given to the
+test came from variants known to be genuine, a set that a user lacks,
+and the share flagged moved with the set it was estimated from. The
+truth is partial: the known positives are the substitutions of one
+list, and the known negatives are Sample A's alone. And this is one
+assay of human DNA at three laboratories: it shows the test on
+libraries with little overdispersion, not the overdispersion of
+another protocol. The deposits, their licence and the references are
+listed in `inst/scripts/README.md`.
+
 ## 8. Measured data without known truth: Bendall *et al.* (2023)
 
 The filtered call table of Bendall *et al.* holds 159 calls in
@@ -825,8 +1252,9 @@ Under the binomial test 13 of the 53 calls
 beyond two points are compatible with sampling; with the robust
 estimate 25; across its interval
 18 to 36; with the
-overdispersions measured in the dilution series 28
-to 45. No value flags a call within two points.
+overdispersions measured in the SARS-CoV-2 dilution series
+28 to 45. No value flags a
+call within two points.
 Of the 21 calls beyond five points the robust estimate still
 flags 20. What can be said is that a two-point
 tolerance removes calls that sampling explains: at least
@@ -843,7 +1271,8 @@ standardised difference of its calls is 0.50
 < 0.001, the samples' Ct values being exchangeable under no
 association). By third of Ct, 2 of 34, 11 of 33 and
 15 of 29 calls lie beyond two points. This agrees in direction
-with the dilution series and is independent of any rule compared here.
+with the SARS-CoV-2 dilution series and is independent of any rule
+compared here.
 It does not license carrying the dilution values across: they are
 another laboratory's protocol, and only 20 of these
 samples lie inside its range of Ct. As an illustration only, giving
@@ -887,7 +1316,7 @@ supports nor contradicts the model.
 
 ![Bendall et al.](figures/real_bendall.png)
 
-*Figure 9. **a**, calls flagged at a false discovery rate of 5%, and
+*Figure 10. **a**, calls flagged at a false discovery rate of 5%, and
 calls beyond two points not flagged, against the overdispersion used;
 the line and band are the robust estimate and its interval. **b**, mean
 squared standardised replicate difference of each sample against its
@@ -1062,7 +1491,98 @@ deepSNV's Shearwater test, `betabinLRT()`, writes the overdispersion as
 others, one-sided, and by default leaves out sites whose frequency
 exceeds its `maxvaf` of 0.3. It was not compared.
 
-## 10. Cost
+## 10. Dependence
+
+The simulations of sections 1 to 6 draw every pair on its own. In
+measured data the pairs of a sample share its libraries, and
+`benchmark_dependence.R` takes up three consequences of that.
+
+**Three replicates.** With more than two replicates the package tests
+every pair at a site and gives the site its smallest pairwise p-value
+times the number of pairs. The three tests of three replicates share
+libraries and are not independent, but by Bonferroni's inequality the
+site is rejected no more often than the level, provided each pairwise
+test holds that level divided by the number of pairs. In each cell of
+a grid of depth (300, 1,000 and 3,000), frequency
+(2%, 5%, 20% and 50%) and overdispersion (0 and 0.003),
+20,000 sites with three replicates were drawn and
+tested with the cell's overdispersion.
+At a nominal 5% the rule rejected 1.9% to 4.3% of the sites of a
+cell, and the test of the first two replicates alone 2.8% to 5.1%;
+at 1%, 0.1% to 1.1% against 0.3% to 1.0%, where the rate of a cell
+has a standard error of 0.07 of a point. The rule is
+conservative at 5%, and its rate was a median of 0.7
+points below that of the test of two replicates in the same cell.
+
+**Sites that share a library.** The rule adjusts its p-values across
+sites by the method of Benjamini and Hochberg, which assumes them
+independent or positively dependent. Sites of one sample share its two
+libraries, and a bias of a library moves all its sites together. Data
+sets of 30 samples with 20 sites
+each, 15% of the sites discordant, were drawn at an
+overdispersion of 0.003 and tested with that
+overdispersion; the beta frequencies of a library were tied across its
+sites by a Gaussian copula of correlation 0 to 0.75 on the
+normal scale. A site's own distribution is the model's at every
+correlation, and at 5% the test rejected 4.7% to 5.0% of the
+concordant sites. At a false discovery rate of 5% the share of flags
+that fell on concordant sites averaged 3.2% to 3.8% at the
+correlations tried, and 60% to 61% of the discordant sites
+were flagged. What the correlation changed was the spread from one data
+set to the next: the false discovery proportion exceeded 10% in
+0.5% of the data sets without correlation and in
+8.0% at the strongest.
+
+**The interval of the estimate.** `estimateOverdispersion()` gives the
+percentiles of the robust estimate over resamples of the replicate
+groups, and section 3 found this interval too narrow. Two other
+intervals were computed from the same tabulated likelihoods:
+bias-corrected percentiles of the same resamples, and an interval from
+the profile likelihood of the overdispersion, maximised over the share
+of unrelated pairs. The profile treats every pair as independent and
+every sample as having the same overdispersion. On the data sets of
+sections 2 to 4 whose overdispersion was above 0, drawn and resampled
+again from their seeds so that the package's interval is the one
+computed there, the nominal 95% of each covered the truth as follows:
+
+| Data sets | Scenarios | Percentile (the package's) | Bias-corrected | Profile likelihood |
+|---|---:|---:|---:|---:|
+| One overdispersion, no discordant pairs | 9 | 76.5% to 93.0% | 80.5% to 93.5% | 83.5% to 96.5% |
+| One overdispersion, 15% of pairs discordant | 18 | 79.0% to 95.5% | 79.0% to 94.5% | 79.5% to 96.0% |
+| Overdispersions spread over a 100-fold range | 2 | 86.0% to 92.5% | 84.0% to 90.5% | 59.5% to 69.5% |
+
+On data sets whose samples have 20 sites each,
+none of them discordant, with a library's frequencies tied across its
+sites as above and an overdispersion of 0.003 for all:
+
+| Correlation | Percentile (the package's) | Bias-corrected | Profile likelihood | Median upper over lower, percentile | Median upper over lower, profile |
+|---|---:|---:|---:|---:|---:|
+| 0.00 | 83.5% | 84.5% | 88.5% | 1.30 | 1.32 |
+| 0.25 | 85.0% | 85.5% | 79.5% | 1.42 | 1.31 |
+| 0.50 | 86.5% | 87.5% | 62.5% | 1.66 | 1.31 |
+
+In any one scenario the coverage of bias-corrected percentiles was
+within 4.0 points of that of plain ones, above or below,
+and over all the scenarios of the two tables it was no higher. The
+profile likelihood did a little better on average where all samples
+had the same overdispersion and their sites were independent,
+92.3% against 90.3%, but much worse where
+the samples differed: with their overdispersions spread over a
+100-fold range it covered their centre,
+0.003, in 69.5% of data sets
+without a detection limit and 59.5% with one,
+where the percentile interval covered it in 92.5%
+and 86.0%. When the sites of a sample shared a
+library, the profile likelihood kept its width, and its coverage fell
+from 88.5% without correlation to
+62.5% at 0.50, while the
+percentile interval widened with the correlation and covered
+83.5% to 86.5%. Measured samples can differ in overdispersion
+(section 7), and their sites share libraries, so the package keeps the
+percentile interval. Over all the scenarios of the first table it
+covered 76.5% to 95.5%, the profile likelihood 59.5% to 96.5%.
+
+## 11. Cost
 
 Simulated iVar tables of 60 variant sites per sample, two replicates
 each, were read and analysed in one R process on one core
@@ -1106,13 +1626,16 @@ not run. The rule prints a message before estimating from 2,000 pairs
 or more, and the overdispersion is better estimated once, on a few
 hundred pairs of a subset of samples, and passed to the rule.
 
-## 11. Repeating the runs
+## 12. Repeating the runs
 
 | Script | What it writes | Run here |
 |---|---|---|
 | `inst/scripts/prepare_validation_data.R` | Downloads the dilution tables and the Ct and clade tables at pinned commits and checks their checksums | once; needs the network |
-| `inst/scripts/benchmark_concordance.R` | `sim_*.csv`, `sim_session.txt`, the figures | 35 minutes on 80 workers (A 2.9, B 19.5, C 5.0, D 2.8, E 0.7) |
+| `inst/scripts/prepare_seqc2_data.R` | Downloads the SEQC2 calls and truth sets from figshare and checks their checksums | once; needs the network |
+| `inst/scripts/benchmark_concordance.R` | `sim_*.csv`, `sim_session.txt`, the figures | 46 minutes on 80 workers (A 4.0, B 26.9, C 6.0, D 4.1, E 0.7) |
+| `inst/scripts/benchmark_dependence.R` | `dep_*.csv`, `dep_session.txt` | 19 minutes on 48 workers |
 | `inst/scripts/analyse_replicate_data.R` | `real_*.csv`, `real_session.txt` | 8 minutes on 12 workers |
+| `inst/scripts/analyse_seqc2_data.R` | `seqc2_*.csv`, `seqc2_session.txt` | 11 minutes on 30 workers |
 | `inst/scripts/measure_scaling.R` | `scaling*.csv`, `scaling_session.txt` | 26 minutes on one core |
 | `inst/scripts/check_against_rmutil.R` | `reference_values.csv`, `reference_session.txt` | seconds, under R version 4.5.3 |
 | `inst/scripts/check_against_deepsnv.R` | `deepsnv_*.csv`, `deepsnv_session.txt` | 1.4 minutes on 32 workers, with deepSNV 1.60.0 installed |
@@ -1123,15 +1646,24 @@ All were run on one machine (AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD; 
 288 GB; Windows 11 x64 (build 26200)), with R version 4.6.1 except where the table says
 otherwise. The machine was running other jobs at the time, so the times
 are an upper guide and not a measurement of the hardware. The seed is
-20261128; every simulation task draws from a seed of its own
-derived from it, so the tables do not depend on the number of workers.
+20261128. Each simulation task sets a seed computed from it and from
+the task's place in the run, so the tables do not depend on the number
+of workers. `check_against_deepsnv.R` draws pairs of section 1, and
+`benchmark_dependence.R` the data sets of sections 2 to 4, again from
+their seeds. `analyse_seqc2_data.R` seeds each resampling by its place
+in the run and sorts names as in the C locale, so its tables depend
+neither on the number of workers nor on the locale of the machine.
+`write_benchmark_notes.R` stops unless every session file names the
+same machine; a reader who repeats one script elsewhere compares its
+tables with those in `benchmark_values/` instead.
 Each session file records the hardware, the settings and
-`sessionInfo()`, and `real_session.txt` the checksum of every input
-file. The inputs are described in `inst/scripts/README.md`.
+`sessionInfo()`, and `real_session.txt` and `seqc2_session.txt` the
+checksum of every input file. The inputs are described in
+`inst/scripts/README.md`.
 
 The simulations draw replicates from the model that the test assumes.
 They show that the test does what it says when the model holds, and how
 it fails when the overdispersion is wrong or uneven; whether the model
 holds for a given protocol is a question for measured replicates, of
-which sections 7 and 8 have one small set with known truth and one
+which section 7 has two sets with known truth and section 8 one
 without.

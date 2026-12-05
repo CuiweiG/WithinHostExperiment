@@ -1,0 +1,125 @@
+"setting","kind","unit","overdispersion","lower","upper","unrelated_share","n_pairs","n_groups","method","median_depth","variance_multiple"
+"no floor","other laboratories","SampleBf_ROC2_ST10_25ng",6.454539637203e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleBf_ROC2_ST20_25ng",3.10625570787224e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleBf_ROC2_ST21_25ng",1.09341273962199e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleDf_ROC2_ST10_25ng",8.73775508305592e-05,NA,NA,NA,671,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleDf_ROC2_ST20_25ng",7.36781764733736e-05,NA,NA,NA,677,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleDf_ROC2_ST21_25ng",8.41550155396998e-05,NA,NA,NA,678,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEfIS_ROC2_ST10_50ng",1.82582009053697e-05,NA,NA,NA,393,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEfIS_ROC2_ST20_50ng",8.1418049158108e-06,NA,NA,NA,396,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEfIS_ROC2_ST21_50ng",1.10823062811517e-05,NA,NA,NA,415,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEf_ROC2_ST10_10ng",0.000109634761484576,NA,NA,NA,260,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEf_ROC2_ST10_25ng",1.21300863429389e-05,NA,NA,NA,361,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEf_ROC2_ST20_10ng",0.000133816787405934,NA,NA,NA,269,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEf_ROC2_ST20_25ng",1.91795096984762e-05,NA,NA,NA,371,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEf_ROC2_ST21_10ng",0.000140432183985693,NA,NA,NA,261,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEf_ROC2_ST21_25ng",1.09949942920139e-05,NA,NA,NA,366,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEp_ROC2_ST10_25ng",3.79082977390752e-05,NA,NA,NA,361,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEp_ROC2_ST20_25ng",6.32727958386336e-05,NA,NA,NA,363,4,"likelihood",NA,NA
+"no floor","other laboratories","SampleEp_ROC2_ST21_25ng",6.23766645641131e-05,NA,NA,NA,364,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleBf_ROC2_ST10_25ng",7.83140614899287e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleBf_ROC2_ST20_25ng",2.72881888594847e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleBf_ROC2_ST21_25ng",4.00991524840465e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleDf_ROC2_ST10_25ng",9.53672901884153e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleDf_ROC2_ST20_25ng",0.00011510721195748,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleDf_ROC2_ST21_25ng",8.3120924772785e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEfIS_ROC2_ST10_50ng",6.25366732868333e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEfIS_ROC2_ST20_50ng",4.013274697645e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEfIS_ROC2_ST21_50ng",4.64217587146964e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEf_ROC2_ST10_10ng",0.00026069716770787,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEf_ROC2_ST10_25ng",0.000104845716846345,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEf_ROC2_ST20_10ng",0.00019923663231763,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEf_ROC2_ST20_25ng",0.000111925255935593,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEf_ROC2_ST21_10ng",0.000197906950009693,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEf_ROC2_ST21_25ng",0.000117160454324254,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEp_ROC2_ST10_25ng",8.64983583861678e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEp_ROC2_ST20_25ng",4.28475903550903e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","Sample B's variants, other laboratories","SampleEp_ROC2_ST21_25ng",9.34240582856481e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"no floor","level","Bf 25",3.69887899984021e-05,0,7.73537977670136e-05,NA,330,6,"likelihood",3994,1.14769623846362
+"no floor","robust, level","Bf 25",3.60534944835675e-05,NA,NA,0,468,6,"robust",NA,NA
+"no floor","level","Df 25",8.18664320188444e-05,6.23222704207086e-05,0.000103586080454532,NA,1013,6,"likelihood",4446,1.36389629032376
+"no floor","robust, level","Df 25",8.35315166825289e-05,NA,NA,0,1675,6,"robust",NA,NA
+"no floor","level","EfIS 50",1.22660205861528e-05,3.11682036505936e-06,2.02616895348965e-05,NA,602,6,"likelihood",6186,1.07586533732536
+"no floor","robust, level","EfIS 50",1.56846905273898e-05,NA,NA,0,2471,6,"robust",NA,NA
+"no floor","level","Ef 10",0.000127052609226099,8.26459501163822e-05,0.000176108886210036,NA,395,6,"likelihood",2799,1.35549320061463
+"no floor","robust, level","Ef 10",0.00017167413292362,NA,NA,0,877,6,"robust",NA,NA
+"no floor","level","Ef 25",1.38512731044806e-05,0,2.74112011511195e-05,NA,549,6,"likelihood",4698,1.06505942977175
+"no floor","robust, level","Ef 25",4.23804678228291e-05,NA,NA,0,1067,6,"robust",NA,NA
+"no floor","level","Ep 25",5.49643445485775e-05,3.74617889002484e-05,7.47476136099244e-05,NA,544,6,"likelihood",4436,1.24376686807294
+"no floor","robust, level","Ep 25",5.48042667946589e-05,NA,NA,0,1067,6,"robust",NA,NA
+"no floor","robust, all calls","all",4.65584527726863e-05,NA,NA,0,7625,36,"robust",NA,NA
+"no floor","diluted samples","all",4.99479588148327e-05,NA,NA,NA,3103,30,"likelihood",NA,NA
+"no floor","spike-in","EfIS 50",9.70561428757288e-06,0,2.15851118957029e-05,NA,1323,6,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleBf_ROC2_ST10_25ng",6.454539637203e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleBf_ROC2_ST20_25ng",3.10625570787224e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleBf_ROC2_ST21_25ng",1.09341273962199e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleDf_ROC2_ST10_25ng",9.43974166331693e-05,NA,NA,NA,596,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleDf_ROC2_ST20_25ng",7.92916418681643e-05,NA,NA,NA,606,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleDf_ROC2_ST21_25ng",9.59673055000011e-05,NA,NA,NA,606,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEfIS_ROC2_ST10_50ng",5.38351529988471e-05,NA,NA,NA,157,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEfIS_ROC2_ST20_50ng",1.97632587915633e-05,NA,NA,NA,164,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEfIS_ROC2_ST21_50ng",5.24155050414313e-06,NA,NA,NA,161,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEf_ROC2_ST10_10ng",0.000191071377861381,NA,NA,NA,165,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEf_ROC2_ST10_25ng",5.41763767922424e-05,NA,NA,NA,164,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEf_ROC2_ST20_10ng",0.000246361706420415,NA,NA,NA,159,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEf_ROC2_ST20_25ng",5.82173425066258e-05,NA,NA,NA,168,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEf_ROC2_ST21_10ng",0.000304221450482756,NA,NA,NA,160,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEf_ROC2_ST21_25ng",5.9700935049035e-05,NA,NA,NA,170,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEp_ROC2_ST10_25ng",4.75768572920201e-05,NA,NA,NA,169,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEp_ROC2_ST20_25ng",0.000139403945919082,NA,NA,NA,170,4,"likelihood",NA,NA
+"floor 0.5%","other laboratories","SampleEp_ROC2_ST21_25ng",9.03987684159132e-05,NA,NA,NA,167,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleBf_ROC2_ST10_25ng",7.83140614899287e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleBf_ROC2_ST20_25ng",2.72881888594847e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleBf_ROC2_ST21_25ng",4.00991524840465e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleDf_ROC2_ST10_25ng",9.53672901884153e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleDf_ROC2_ST20_25ng",0.00011510721195748,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleDf_ROC2_ST21_25ng",8.3120924772785e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEfIS_ROC2_ST10_50ng",6.25366732868333e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEfIS_ROC2_ST20_50ng",4.013274697645e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEfIS_ROC2_ST21_50ng",4.64217587146964e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEf_ROC2_ST10_10ng",0.00026069716770787,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEf_ROC2_ST10_25ng",0.000104845716846345,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEf_ROC2_ST20_10ng",0.00019923663231763,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEf_ROC2_ST20_25ng",0.000111925255935593,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEf_ROC2_ST21_10ng",0.000197906950009693,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEf_ROC2_ST21_25ng",0.000117160454324254,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEp_ROC2_ST10_25ng",8.64983583861678e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEp_ROC2_ST20_25ng",4.28475903550903e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","Sample B's variants, other laboratories","SampleEp_ROC2_ST21_25ng",9.34240582856481e-05,NA,NA,NA,292,4,"likelihood",NA,NA
+"floor 0.5%","level","Bf 25",3.69887899984021e-05,0,7.73537977670136e-05,NA,330,6,"likelihood",3994,1.14769623846362
+"floor 0.5%","robust, level","Bf 25",4.84878895628832e-05,NA,NA,0,439,6,"robust",NA,NA
+"floor 0.5%","level","Df 25",8.78781131273677e-05,6.9189294639706e-05,0.00010766139975493,NA,904,6,"likelihood",4442,1.39026670039864
+"floor 0.5%","robust, level","Df 25",0.000116269587119592,NA,NA,0,1494,6,"robust",NA,NA
+"floor 0.5%","level","EfIS 50",2.59000757629635e-05,0,5.9344800038711e-05,NA,241,6,"likelihood",5702,1.14765633192465
+"floor 0.5%","robust, level","EfIS 50",2.30208151102155e-05,NA,NA,0,1989,6,"robust",NA,NA
+"floor 0.5%","level","Ef 10",0.000247449574357674,8.61795789243225e-05,0.000387371776254458,NA,242,6,"likelihood",2709,1.67009344736058
+"floor 0.5%","robust, level","Ef 10",0.000276762140262449,NA,NA,0,705,6,"robust",NA,NA
+"floor 0.5%","level","Ef 25",5.70222344730043e-05,2.92003296982366e-05,8.23742857459213e-05,NA,251,6,"likelihood",4432,1.25266552094988
+"floor 0.5%","robust, level","Ef 25",0.000115803758320794,NA,NA,0,717,6,"robust",NA,NA
+"floor 0.5%","level","Ep 25",9.05882346020377e-05,3.91236477644802e-05,0.000156274577351033,NA,253,6,"likelihood",4246,1.38454705588565
+"floor 0.5%","robust, level","Ep 25",0.00010848590642713,NA,NA,0,718,6,"robust",NA,NA
+"floor 0.5%","robust, all calls","all",7.26346158552398e-05,NA,NA,0,6062,36,"robust",NA,NA
+"floor 0.5%","diluted samples","all",8.42511911535234e-05,NA,NA,NA,1891,30,"likelihood",NA,NA
+"floor 0.5%","spike-in","EfIS 50",1.22876307614686e-05,0,2.62535453191307e-05,NA,1285,6,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleBf_ROC2_ST10_25ng",6.454539637203e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleBf_ROC2_ST20_25ng",3.10625570787224e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleBf_ROC2_ST21_25ng",1.09341273962199e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleDf_ROC2_ST10_25ng",9.8058464626913e-05,NA,NA,NA,656,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleDf_ROC2_ST20_25ng",8.13954353969551e-05,NA,NA,NA,659,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleDf_ROC2_ST21_25ng",8.66130448058953e-05,NA,NA,NA,651,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEfIS_ROC2_ST10_50ng",7.19421352256164e-05,NA,NA,NA,203,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEfIS_ROC2_ST20_50ng",5.15979193179325e-05,NA,NA,NA,206,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEfIS_ROC2_ST21_50ng",3.27535255235711e-05,NA,NA,NA,203,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEf_ROC2_ST10_10ng",0.000194324565186614,NA,NA,NA,229,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEf_ROC2_ST10_25ng",5.47087197779985e-05,NA,NA,NA,210,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEf_ROC2_ST20_10ng",0.000292929324577705,NA,NA,NA,224,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEf_ROC2_ST20_25ng",6.69117642966738e-05,NA,NA,NA,207,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEf_ROC2_ST21_10ng",0.000315489629632948,NA,NA,NA,229,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEf_ROC2_ST21_25ng",4.72528312279203e-05,NA,NA,NA,209,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEp_ROC2_ST10_25ng",5.44175805348014e-05,NA,NA,NA,220,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEp_ROC2_ST20_25ng",0.000122733210436372,NA,NA,NA,215,4,"likelihood",NA,NA
+"floor 0.5%, one call enough","other laboratories","SampleEp_ROC2_ST21_25ng",0.000111810771264726,NA,NA,NA,221,4,"likelihood",NA,NA
+"no floor","negative","all",0,NA,NA,NA,25,16,"likelihood",NA,NA
+"no floor","B only","all",9.41788885539287e-05,NA,NA,NA,648,36,"likelihood",NA,NA
+"no floor","shared near one half","all",0.000119141108252598,NA,NA,NA,828,36,"likelihood",NA,NA
+"no floor","shared near fixation","all",6.14568792646836e-05,NA,NA,NA,1152,36,"likelihood",NA,NA

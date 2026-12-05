@@ -621,6 +621,56 @@ test_that("estimateOverdispersion() recovers the overdispersion replicates were 
     expect_true(is.na(none$upper))
 })
 
+test_that("an overdispersion near 0 is placed between the points of the grid", {
+    rho <- .rhoGrid()
+    first <- rho[seq_len(3L)]
+    ## log-likelihoods that are parabolas in the overdispersion, for two
+    ## replicate groups with their tops at top[1] and top[2] and their
+    ## curvatures in the ratio 2:3, at the second of two shares of
+    ## unrelated pairs. At the first share the tops are at 'other' and the
+    ## values 100 lower, so that the maximum over both lies at the second.
+    profile <- function(top, other = 2e-5) {
+        para <- function(at, by) -by * 1e9 * (rho - at)^2
+        out <- array(0, c(2L, length(rho), 2L))
+        out[1L, , 2L] <- para(top[1L], 0.4)
+        out[2L, , 2L] <- para(top[length(top)], 0.6)
+        out[1L, , 1L] <- para(other, 0.4) - 100
+        out[2L, , 1L] <- para(other, 0.6) - 100
+        out
+    }
+    fit <- function(top, weight = c(1, 1))
+        .fitOverdispersion(profile(top), weight)[["overdispersion"]]
+    ## a top below the first positive point of the grid, or between it and
+    ## the second, is found by the parabola through the first three points;
+    ## a top at 0 or below gives 0
+    expect_equal(fit(3e-6), 3e-6)
+    expect_equal(fit(7e-6), 7e-6)
+    expect_equal(fit(1.2e-5), 1.2e-5)
+    expect_equal(fit(0), 0, tolerance = 1e-12)
+    expect_identical(fit(-5e-6), 0)
+    ## the groups count by their resampling weights, and the parabola is
+    ## taken at the best share of unrelated pairs, near 0 as further up
+    expect_equal(fit(c(3e-6, 1.1e-5)), 0.4 * 3e-6 + 0.6 * 1.1e-5)
+    expect_equal(fit(c(3e-6, 1.1e-5), c(2, 0)), 3e-6)
+    expect_equal(fit(c(3e-6, 1.1e-5), c(0, 2)), 1.1e-5)
+    expect_identical(.fitOverdispersion(profile(7e-6), c(1, 1))[["share"]], 2)
+    expect_identical(.fitOverdispersion(profile(1e-3), c(1, 1))[["share"]], 2)
+    expect_gt(fit(1e-3), 0.9e-3)
+    expect_lt(fit(1e-3), 1.1e-3)
+    ## where the best point turns from the first positive point to the
+    ## next, the parabola on the log scale goes on from the geometric mean
+    ## of the two; below the turn the estimate is held there, so that it
+    ## does not fall as the top moves up
+    expect_equal(fit(1.22e-5), sqrt(rho[2L] * rho[3L]))
+    est <- vapply(seq(1.1e-5, 2e-5, by = 1e-7), fit, numeric(1L))
+    expect_true(all(diff(est) >= 0))
+    ## values that do not bend downwards, or an overdispersion that a pair
+    ## rules out, leave the grid's best point as it is
+    expect_identical(.vertexNearZero(first, c(0, 0, 0), 0), 0)
+    expect_identical(.vertexNearZero(first, c(-1e300, 0, -1), rho[2L]),
+                     rho[2L])
+})
+
 test_that("the robust estimate does not count unrelated replicates as dispersion", {
     set.seed(20261128)
     whe <- .conc_simulate(n_groups = 25, n_sites = 4, rho = 0.003,
@@ -743,6 +793,56 @@ test_that("a site called by one replicate fails, is tested or is left unflagged"
         left <- flagged(requireBothDetected = FALSE),
         "1 called in one replicate only, which can be tested as below a detectionLimit")
     expect_identical(left, c(198L, 456L))
+})
+
+test_that("the warning says why a site called by one replicate is not tested", {
+    ## replicate 2 did not call sites 2 and 3: it recorded no reads at
+    ## site 2, and replicate 1 called site 3 at 2%
+    alt <- cbind(r1 = c(100L, 50L, 20L), r2 = c(105L, NA, NA))
+    depth <- cbind(r1 = c(1000L, 1000L, 1000L), r2 = c(1000L, 0L, 1000L))
+    whe <- .conc_whe(alt, depth, group = c("g", "g"))
+    flag <- function(...)
+        flagReplicateDiscordance(whe, method = "betabinom",
+            overdispersion = 0.002, requireBothDetected = FALSE, ...)
+    ## without a limit neither is tested, and a limit would not let site 2
+    ## be tested
+    expect_warning(flag(), paste0("untested and unflagged: 1 called in one ",
+        "replicate only, which can be tested as below a detectionLimit ",
+        "when one is given; 1 without a usable count or depth\\.$"))
+    ## with a limit of 1% site 3 is tested, but not site 2
+    expect_warning(flag(detectionLimit = 0.01),
+        "untested and unflagged: 1 without a usable count or depth\\.$")
+    ## a limit of 3% lies above the call at site 3, and is not applied to it
+    expect_warning(flag(detectionLimit = 0.03), paste0("untested and ",
+        "unflagged: 1 called in one replicate only, at a frequency below ",
+        "the detectionLimit, which is then not applied; 1 without a ",
+        "usable count or depth\\.$"))
+})
+
+test_that("an unusable count or depth is not put down to the limit", {
+    ## site 1 is tested. Replicate 1 called site 2 but has no depth there,
+    ## both called site 3 but replicate 2 has no depth there, and
+    ## replicate 1 called site 4 at 2% where replicate 2 read nothing
+    alt <- cbind(r1 = c(100L, 50L, 50L, 20L), r2 = c(105L, NA, 60L, NA))
+    depth <- cbind(r1 = rep(1000L, 4L), r2 = c(1000L, 1000L, 1000L, 0L))
+    whe <- .conc_whe(alt, depth, group = c("g", "g"))
+    recorded <- SummarizedExperiment::assay(whe, "totalDepth")
+    recorded[2L, "r1"] <- NA
+    recorded[3L, "r2"] <- NA
+    SummarizedExperiment::assay(whe, "totalDepth") <- recorded
+    flag <- function(limit)
+        flagReplicateDiscordance(whe, method = "betabinom",
+            overdispersion = 0.002, detectionLimit = limit,
+            requireBothDetected = FALSE)
+    ## none of the three would be tested with any limit, so none is put
+    ## down to the limit, not even site 4 where 2% lies below it
+    for (limit in c(NA, 0.01, 0.03))
+        expect_warning(flag(limit), paste0("left 3 comparison\\(s\\) ",
+            "untested and unflagged: 3 without a usable count or depth\\.$"))
+    tab <- suppressWarnings(calcReplicateConcordance(whe,
+        overdispersion = 0.002, detectionLimit = 0.03,
+        requireBothDetected = FALSE))
+    expect_identical(!is.na(tab$p_value), c(TRUE, FALSE, FALSE, FALSE))
 })
 
 test_that("flagISNV() applies a sampling rule as flagReplicateDiscordance() does", {

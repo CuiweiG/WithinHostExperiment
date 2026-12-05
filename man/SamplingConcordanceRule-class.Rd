@@ -54,7 +54,9 @@ caller reports, or \code{NA} (default) for none.}
 site called in one replicate of a pair but not in the other fails,
 and the sites called in both are tested. With \code{FALSE} a site
 called in one replicate only is tested as a count below
-\code{detectionLimit} in the other.}
+\code{detectionLimit} in the other. No such site can be tested
+without a limit, nor with one if the call lies below it or the other
+replicate has a depth of 0.}
 }}
 
 \examples{

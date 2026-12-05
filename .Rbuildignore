@@ -22,7 +22,10 @@
 ^inst/scripts/reproduce_all\.R$
 ^inst/scripts/prepare_validation_data\.R$
 ^inst/scripts/benchmark_concordance\.R$
+^inst/scripts/benchmark_dependence\.R$
 ^inst/scripts/analyse_replicate_data\.R$
+^inst/scripts/prepare_seqc2_data\.R$
+^inst/scripts/analyse_seqc2_data\.R$
 ^inst/scripts/measure_scaling\.R$
 ^inst/scripts/check_against_rmutil\.R$
 ^inst/scripts/check_against_deepsnv\.R$

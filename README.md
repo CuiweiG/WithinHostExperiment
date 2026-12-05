@@ -354,11 +354,14 @@ Figure 1: part of the calls drawn there as discordant differ by no more
 than sampling explains, and how large a part depends on the
 overdispersion, which those calls alone do not determine; the benchmark
 gives the range and no single figure. Its gains and limits, on simulated
-pairs and on a dilution series with spiked-in variants of known
-presence, are measured in
+pairs and on two dilution series whose variants are known, are
+measured in
 [`benchmark_results.md`](inst/scripts/concordance_benchmark/benchmark_results.md);
-the scripts are `inst/scripts/benchmark_concordance.R` and
-`inst/scripts/analyse_replicate_data.R`.
+the scripts that run the simulations are
+`inst/scripts/benchmark_concordance.R` and
+`inst/scripts/benchmark_dependence.R`, and
+`inst/scripts/analyse_replicate_data.R` and
+`inst/scripts/analyse_seqc2_data.R` analyse the two dilution series.
 
 ## What this package does not do
 
@@ -469,8 +472,11 @@ directory that is not in the installed package.
 | Script | What it does |
 |--------|--------------|
 | `inst/scripts/benchmark_concordance.R` | Simulation: calibration over depth and frequency, discrimination, calls reported by one replicate, the estimate of the overdispersion and sensitivity to it |
+| `inst/scripts/benchmark_dependence.R` | Simulation: three replicates, sites that share a library, and two other intervals for the estimated overdispersion |
 | `inst/scripts/prepare_validation_data.R` | Fetches the dilution controls and two metadata tables at fixed commits and checks their checksums; needs network access |
 | `inst/scripts/analyse_replicate_data.R` | The three replicate rules on the dilution controls and on the Bendall *et al.* calls |
+| `inst/scripts/prepare_seqc2_data.R` | Fetches the calls and the known variants of a public liquid-biopsy study and checks their checksums; needs network access |
+| `inst/scripts/analyse_seqc2_data.R` | The replicate rules on the libraries of one assay of that study, paired within a condition and across two dilutions, against its known variants |
 | `inst/scripts/measure_scaling.R` | Times import and the replicate tests on simulated call sets of increasing size |
 | `inst/scripts/check_against_rmutil.R` | Compares the test's beta-binomial probabilities and p-values with the CRAN package rmutil |
 | `inst/scripts/check_against_deepsnv.R` | Compares the test with the two-sample test of deepSNV on the same pairs |
@@ -492,6 +498,7 @@ Data files in `inst/scripts/real_data/` (GitHub only, not in installed package):
 | `dilution_controls/` | Farjo *et al.* 2024 | Thirty iVar tables of the study's dilution controls, an Alpha sample spiked into another at 50, 10, 5, 2 and 1% at three template levels, each mixture sequenced twice, with `design.csv` saying which file is which; fetched at a fixed commit by `inst/scripts/prepare_validation_data.R` from the same repository (MIT licence) and read only by `inst/scripts/analyse_replicate_data.R` |
 | `ct_values.csv`, `Nextclade_hhid.csv` | Bendall *et al.* 2023 | N gene cycle threshold and clade of each sample, fetched by the same script; neither took part in any quality-control step, and both are read only by `inst/scripts/analyse_replicate_data.R` |
 | `validation_inputs_md5.csv` | this repository | Source address and checksum of each of the 32 files of the two rows above |
+| `seqc2_inputs_md5.csv` | this repository | Address and checksum of each of the three files that `inst/scripts/prepare_seqc2_data.R` fetches into `seqc2/`, which is not tracked; `inst/scripts/README.md` gives their sources and licence |
 | `LICENSE-BrookeLab.txt` | Farjo *et al.* 2024 | The MIT licence of the repository from which `farjo_longitudinal/` and `dilution_controls/` are taken |
 
 ## Key references

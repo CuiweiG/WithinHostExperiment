@@ -140,12 +140,15 @@ they are kept as they are rather than replaced by a new generator.
 | `readme_values/` | no | Values, checksums and session record of the last figure run, which `fill_readme.R` and `reproduce_all.R` read |
 | `real_data/` | no | Inputs for the figure script, for `prepare_lauring_data.R` and for the replicate concordance benchmark |
 | `prepare_validation_data.R` | no | Fetches the inputs of the replicate concordance benchmark at pinned commits and checks them against recorded checksums; this one does need network access |
+| `prepare_seqc2_data.R` | no | Fetches the calls and truth sets of the SEQC2 liquid-biopsy study from figshare and checks them against the published checksums; this one does need network access |
 | `benchmark_concordance.R` | no | Simulation benchmark of the three replicate criteria: fixed tolerance, binomial test, beta-binomial test |
+| `benchmark_dependence.R` | no | Simulations of what that benchmark leaves out: three replicates, sites that share a library, and two other intervals for the estimated overdispersion |
 | `analyse_replicate_data.R` | no | The same three criteria on the dilution controls of Farjo *et al.* and on the calls of Bendall *et al.* |
+| `analyse_seqc2_data.R` | no | The same criteria on the libraries of one assay of the SEQC2 liquid-biopsy study, paired within a condition and across two dilutions, against the study's known variants |
 | `measure_scaling.R` | no | Times import and the replicate tests on simulated call sets of increasing size |
 | `check_against_rmutil.R` | no | Compares the beta-binomial probabilities and p-values of the test with the CRAN package rmutil, which the package does not otherwise use |
 | `check_against_deepsnv.R` | no | Compares the test with the two-sample test of the Bioconductor package deepSNV on the same pairs; needs deepSNV, which the package does not otherwise use |
-| `plot_concordance_benchmark.R` | no | Draws the figures in `concordance_benchmark/figures/` from the tables of `benchmark_concordance.R` and `analyse_replicate_data.R` |
+| `plot_concordance_benchmark.R` | no | Draws the figures in `concordance_benchmark/figures/` from the tables of `benchmark_concordance.R`, `analyse_replicate_data.R` and `analyse_seqc2_data.R` |
 | `write_benchmark_notes.R` | no | Fills `concordance_benchmark/benchmark_results.md` from the tables in `concordance_benchmark/benchmark_values/` |
 | `concordance_benchmark/` | no | What the benchmark recorded: the results, the tables and session records behind them in `benchmark_values/`, and the figures |
 
@@ -155,9 +158,11 @@ inventory of `inst/scripts/real_data/`.
 
 ## Data for the replicate concordance benchmark
 
-The benchmark scripts read three inputs beyond the two listed under the
-HH6 pair. `prepare_validation_data.R` fetches them into
-`inst/scripts/real_data/`, and none is in the built package.
+The benchmark scripts read six inputs beyond the two listed under the
+HH6 pair, and none is in the built package. `prepare_validation_data.R`
+fetches the three of this table into `inst/scripts/real_data/`;
+`prepare_seqc2_data.R` fetches the other three, which have a section of
+their own below.
 
 | Files | Upstream path | Commit | Licence |
 |-------|---------------|--------|---------|
@@ -187,3 +192,49 @@ found.
 Farjo M *et al.* (2024) Within-host evolutionary dynamics and tissue
 compartmentalization during acute SARS-CoV-2 infection. *Journal of
 Virology* 98:e01618-23. <https://doi.org/10.1128/jvi.01618-23>
+
+### The SEQC2 liquid-biopsy study
+
+`prepare_seqc2_data.R` fetches three files from figshare into
+`inst/scripts/real_data/seqc2/`, which git ignores: they are compressed,
+11 MB together, and figshare keeps them at fixed addresses with
+published checksums.
+
+| Files | figshare item | Creators | Licence |
+|-------|---------------|----------|---------|
+| `ROC2.tar.gz` | [ROC2] Roche Sequencing Solutions AVENIO ctDNA Expanded Kit, <https://doi.org/10.6084/m9.figshare.13412303.v1> | Binsheng Gong, Joshua Xu | CC BY 4.0 |
+| `KnownPositives_hg19ToHg38.vcf.gz`, `KnownNegatives_hg38.bed.gz` | A Verified Genomic Reference Sample for Assessing Performance of Variant Calling, <https://doi.org/10.6084/m9.figshare.13511829.v4> | Binsheng Gong | CC BY 4.0 |
+
+The archive holds the calls of one of the five assays of the study of
+Deveson *et al.* (2021), the Roche AVENIO ctDNA Expanded Kit, which the
+deposit names ROC2: 72 VCFs, four libraries of each of 18 conditions
+made by three of the study's twelve laboratories, and the assay's
+target regions in `ROC2.bed`. Gong *et al.* (2022) describe the
+deposited data, the samples and their names. The other two files, from
+the fourth version of their deposit, give the variants of the study's
+reference sample, each with its frequency, lifted to hg38, and the
+regions in which it has none (Jones *et al.* 2021). The tables
+`concordance_benchmark/benchmark_values/seqc2_*.csv` and section 7 of
+`concordance_benchmark/benchmark_results.md` are derived from these
+files, which are used under the Creative Commons Attribution 4.0
+licence (<https://creativecommons.org/licenses/by/4.0/>).
+
+`real_data/seqc2_inputs_md5.csv` records the address of each file and
+the checksum that figshare publishes for it, taken on the raw bytes.
+The files are binary and never pass through git, so no carriage return
+can change them. `prepare_seqc2_data.R` and `analyse_seqc2_data.R` both
+stop when a file does not match its record, and the session file of the
+analysis lists the checksums it found.
+
+Deveson IW *et al.* (2021) Evaluating the analytical validity of
+circulating tumor DNA sequencing assays for precision oncology. *Nature
+Biotechnology* 39:1115-1128. <https://doi.org/10.1038/s41587-021-00857-z>
+
+Gong B *et al.* (2022) Ultra-deep sequencing data from a liquid biopsy
+proficiency study demonstrating analytic validity. *Scientific Data*
+9:170. <https://doi.org/10.1038/s41597-022-01276-8>
+
+Jones W *et al.* (2021) A verified genomic reference sample for
+assessing performance of cancer panels detecting small variants of low
+allele frequency. *Genome Biology* 22:111.
+<https://doi.org/10.1186/s13059-021-02316-z>

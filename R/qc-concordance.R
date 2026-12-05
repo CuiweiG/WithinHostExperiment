@@ -411,8 +411,9 @@ NULL
 ## two made a call. A call is a non-missing altFreq, as for the fixed
 ## rule. A replicate without a call is silent: its count is NA and, where
 ## the object records no depth for it, its depth is the median depth of
-## the sample's own calls. 'limit' is the caller's reporting limit, 0 for
-## none; 'requireBoth' is the rule's requireBothDetected.
+## the sample's own calls or, failing that, the other replicate's depth
+## at the site. 'limit' is the caller's reporting limit, 0 for none;
+## 'requireBoth' is the rule's requireBothDetected.
 .replicatePairs <- function(whe, limit, requireBoth) {
     cd <- colData(whe)
     if (!"replicate_group" %in% colnames(cd))
@@ -492,19 +493,23 @@ NULL
         (!is.na(f2) & f2 < limit - .concEps)
     pairs$limit <- ifelse(below, 0, limit)
 
-    counted <- function(x, n) !is.na(x) & !is.na(n) & n >= 1 & x >= 0 &
-        x <= n
     both <- pairs$reported == "both"
-    ok_both <- counted(pairs$x1, pairs$n1) & counted(pairs$x2, pairs$n2)
-    ok_one <- !requireBoth & pairs$limit > 0 &
-        ifelse(pairs$reported == "first",
-               counted(pairs$x1, pairs$n1) & !is.na(pairs$n2) &
-                   pairs$n2 >= 1,
-               counted(pairs$x2, pairs$n2) & !is.na(pairs$n1) &
-                   pairs$n1 >= 1)
+    ok_both <- .counted(pairs$x1, pairs$n1) & .counted(pairs$x2, pairs$n2)
+    ok_one <- !requireBoth & pairs$limit > 0 & .oneUsable(pairs)
     pairs$testable <- ifelse(both, ok_both, ok_one)
     pairs
 }
+
+## A count and a depth that a test can use
+.counted <- function(x, n) !is.na(x) & !is.na(n) & n >= 1 & x >= 0 & x <= n
+
+## Whether a site that one replicate of a pair called has all that a test
+## needs besides a limit: a usable count and depth where it was called, and
+## reads where it was not
+.oneUsable <- function(pairs)
+    ifelse(pairs$reported == "first",
+           .counted(pairs$x1, pairs$n1) & !is.na(pairs$n2) & pairs$n2 >= 1,
+           .counted(pairs$x2, pairs$n2) & !is.na(pairs$n1) & pairs$n1 >= 1)
 
 ## The overdispersion of every pair: one unnamed value for all, or the
 ## value named after the pair's replicate group
@@ -581,7 +586,9 @@ NULL
 ## interval). The robust estimate lets a share eps of the pairs be
 ## unrelated and maximises over that share as well, so that discordant
 ## pairs do not pass for dispersion. The maximum over the grid is refined
-## by the parabola through it and its neighbours on the log scale.
+## by the parabola through it and its neighbours on the log scale; at 0
+## or the first positive point, where 0 has no logarithm, by the parabola
+## through the first three points on the linear scale.
 .fitOverdispersion <- function(loglik, weight) {
     rho <- .rhoGrid()
     ## loglik: groups x overdispersion x share
@@ -589,7 +596,10 @@ NULL
     best <- which(total == max(total), arr.ind = TRUE)[1L, ]
     k <- best[[1L]]
     est <- rho[k]
-    if (k > 2L && k < length(rho)) {
+    if (k <= 2L) {
+        first <- seq_len(3L)
+        est <- .vertexNearZero(rho[first], total[first, best[[2L]]], est)
+    } else if (k < length(rho)) {
         v <- total[c(k - 1L, k, k + 1L), best[[2L]]]
         curv <- v[1L] - 2 * v[2L] + v[3L]
         if (is.finite(curv) && curv < 0) {
@@ -601,13 +611,31 @@ NULL
     c(overdispersion = est, share = best[[2L]])
 }
 
-## Overdispersion estimated from the testable pairs: the estimate, the
-## share of unrelated pairs that the robust estimate set aside, and, with
-## nBoot > 0, a percentile interval from resampling replicate groups
-.estimateFromPairs <- function(pairs, requireBoth, robust, nBoot = 0L,
-                               level = 0.95,
-                               tab = .overdispersionProfile(pairs,
-                                                            requireBoth)) {
+## The vertex of the parabola through (r[1], v[1]), (r[2], v[2]) and
+## (r[3], v[3]), with r[1] = 0 and the best of the three at r[1] or r[2].
+## It is at most r[2] / 2 when v[1] is the best and at least r[2] / 2 when
+## v[2] is, and it is kept within [0, sqrt(r[2] * r[3])]. Once v[3]
+## overtakes v[2], the parabola on the log scale through r[2], r[3] and
+## r[4] takes over, and it puts the maximum at sqrt(r[2] * r[3]) at first,
+## a little below the (r[2] + r[3]) / 2 that this one gives there; without
+## the bound the estimate would fall as the maximum moved up. 'fallback'
+## is returned where the three values do not bend downwards, or where one
+## of them stands for an overdispersion that some pair rules out (-1e300
+## in .groupLogLik()).
+.vertexNearZero <- function(r, v, fallback) {
+    if (!all(is.finite(v)) || any(v <= -1e299)) return(fallback)
+    d1 <- (v[2L] - v[1L]) / r[2L]
+    d2 <- (v[3L] - v[1L]) / r[3L]
+    curv <- (d2 - d1) / (r[3L] - r[2L])
+    if (!is.finite(curv) || curv >= 0) return(fallback)
+    slope <- d1 - curv * r[2L]
+    min(max(-slope / (2 * curv), 0), sqrt(r[2L] * r[3L]))
+}
+
+## The log-likelihood of each replicate group (groups x overdispersion x
+## share of unrelated pairs) from the tabulated likelihoods of its pairs.
+## Without 'robust' the only share is 0.
+.groupLogLik <- function(tab, robust) {
     eps <- if (robust) .epsGrid() else 0
     agree <- tab$agree
     unrelated <- tab$unrelated
@@ -626,6 +654,21 @@ NULL
     for (g in seq_along(groups))
         loglik[g, , ] <- apply(per_pair[tab$group == groups[g], , ,
                                         drop = FALSE], c(2L, 3L), sum)
+    list(loglik = loglik, groups = groups, eps = eps)
+}
+
+## Overdispersion estimated from the testable pairs: the estimate, the
+## share of unrelated pairs that the robust estimate set aside, and, with
+## nBoot > 0, a percentile interval from resampling replicate groups
+.estimateFromPairs <- function(pairs, requireBoth, robust, nBoot = 0L,
+                               level = 0.95,
+                               tab = .overdispersionProfile(pairs,
+                                                            requireBoth)) {
+    gl <- .groupLogLik(tab, robust)
+    loglik <- gl$loglik
+    groups <- gl$groups
+    eps <- gl$eps
+    agree <- tab$agree
     fit <- .fitOverdispersion(loglik, rep(1, length(groups)))
     out <- list(overdispersion = fit[["overdispersion"]],
                 unrelated_share = if (robust) eps[fit[["share"]]]
@@ -708,18 +751,7 @@ NULL
 
     one_only <- tab$reported != "both"
     untested <- !tab$testable & !(both & one_only)
-    if (any(untested)) {
-        why <- if (any(untested & one_only))
-            paste0(sum(untested & one_only), " called in one replicate ",
-                   "only, which can be tested as below a detectionLimit ",
-                   "when one is given")
-        why <- c(why, if (any(untested & !one_only))
-            paste0(sum(untested & !one_only), " without a usable count ",
-                   "and depth in both replicates"))
-        warning("The replicate rule left ", sum(untested), " comparison(s) ",
-                "untested and unflagged: ", paste(why, collapse = "; "),
-                ".", call. = FALSE)
-    }
+    if (any(untested)) .warnUntested(tab, untested, one_only, limit)
 
     fails <- (!is.na(tab$fdr) & tab$fdr <= alpha) | (both & one_only)
     group <- as.character(colData(whe)$replicate_group)
@@ -740,6 +772,27 @@ NULL
                     overdispersion = rho$note,
                     detectionLimit = if (limit > 0) limit else "none",
                     requireBothDetected = both))
+}
+
+## Warns that the rule left comparisons untested, and why: a site called in
+## one replicate that lacks only a limit binding its pair, because none was
+## given or the call lies below it, or a count or depth that cannot be used
+.warnUntested <- function(tab, untested, one_only, limit) {
+    unbound <- untested & one_only & .oneUsable(tab)
+    why <- if (any(unbound))
+        paste0(sum(unbound), " called in one replicate only, ",
+               if (limit > 0)
+                   paste0("at a frequency below the detectionLimit, ",
+                          "which is then not applied")
+               else
+                   paste0("which can be tested as below a ",
+                          "detectionLimit when one is given"))
+    why <- c(why, if (any(untested & !unbound))
+        paste0(sum(untested & !unbound), " without a usable count ",
+               "or depth"))
+    warning("The replicate rule left ", sum(untested), " comparison(s) ",
+            "untested and unflagged: ", paste(why, collapse = "; "), ".",
+            call. = FALSE)
 }
 
 ## Records the five log rows of a SamplingConcordanceRule: the count is
@@ -840,7 +893,8 @@ NULL
 #'     \item{depth_imputed}{\code{TRUE} when the depth of the replicate
 #'       that did not call the site was not recorded and the median depth
 #'       of that sample's calls stands in for it, or, for a sample with no
-#'       call at all, the depth of the other replicate at the site.}
+#'       call at all or none with a recorded depth, the depth of the other
+#'       replicate at the site.}
 #'     \item{freq_diff}{The statistic: the difference in frequency, or,
 #'       for a site one replicate did not call, the reported frequency
 #'       less \code{detectionLimit}.}
@@ -903,6 +957,29 @@ NULL
 #' is the caller's lower limit on the alternative allele; an upper limit
 #' that removed calls near fixation is not modelled.
 #'
+#' Give the limit whenever the caller has one, even with
+#' \code{requireBothDetected = TRUE}: the pairs in which both replicates
+#' called the site were selected for clearing the limit, so that near it
+#' they look more alike than they are, and a test given no limit does not
+#' allow for that. A limit on frequency leaves no call below it at any
+#' depth but keeps calls of a few reads where the depth is low; a limit
+#' on the number of reads leaves no call of fewer reads at any depth, so
+#' that the lowest frequency called falls as the depth rises.
+#' \code{detectionLimit} describes only a limit on frequency. A caller
+#' with both limits is described by it only at depths where its limit on
+#' frequency is at least as strict. The depth of a replicate that did not
+#' call a site is the one \code{totalDepth} records there. Where none is
+#' recorded, the median depth of the sample's calls stands in, or, if the
+#' sample has no call with a recorded depth, the other replicate's depth
+#' at the site; either is too high at a site the library did not cover.
+#' Before calls made by one replicate are tested, it is therefore best to
+#' put each library's depth at the sites it did not call, from a coverage
+#' table, into the \code{totalDepth} of a copy of the object kept for the
+#' test. This matters most at low input, where a library can lose
+#' stretches of its coverage. The table should list every position,
+#' covered or not, and count reads as the caller does; a depth of 0
+#' leaves the call untested.
+#'
 #' \strong{What the test does not say.} A small p-value says that the two
 #' replicates differ by more than the model's sampling explains. It does
 #' not say which replicate is right, and a large p-value is not evidence
@@ -914,6 +991,25 @@ NULL
 #' spread was many times the binomial one for variants known to be
 #' genuine, and \code{"binomial"} flagged most of them; it is provided
 #' for comparison.
+#'
+#' \strong{Flags that gather.} The test takes each site on its own, but
+#' the sites of a library are not independent. Variants carried by the
+#' same genomes, such as the markers of a mixture of two strains, are
+#' read from the same templates in an amplicon and move together, so that
+#' they tend to be flagged together, though no more often than other
+#' sites. A fault in the preparation of one library shifts all of its
+#' sites at once, and a shift beyond the model's spread is flagged at
+#' many of them. One value for samples that differ several-fold can be
+#' several times too small for the most dispersed of them (see
+#' \code{\link{estimateOverdispersion}}), and a sample tested with such a
+#' value is likewise flagged at many of its sites, though neither library
+#' need be at fault. Flags that gather in one pair of replicates, or in
+#' one amplicon of a pair, point to the pair or to that amplicon rather
+#' than to the sites. Such a pair is better examined as a whole than
+#' filtered site by site, and then sequenced again if one of its
+#' libraries is at fault or, if the value it was given was too small,
+#' tested again with an overdispersion estimated within a group of
+#' similar samples.
 #'
 #' @references
 #' Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a
@@ -1033,8 +1129,13 @@ calcReplicateConcordance <- function(whe,
 #' of the pair as the object holds it: given that it was kept, and with a
 #' replicate that made no call entered as a count below the detection
 #' limit (see \code{\link{calcReplicateConcordance}}). The estimate
-#' maximises the product over pairs, over a grid of overdispersions from 0
-#' to 1/3.
+#' maximises the product over pairs. The likelihood is computed on a grid
+#' of overdispersions from 0 to 1/3. Unless the best point is the top of
+#' the grid, the maximum is then placed between grid points by a
+#' parabola: on the log scale through the best point and its two
+#' neighbours, or, when the best point is 0 or the first positive point,
+#' on the linear scale through the first three points, with 0 as the
+#' estimate if that parabola peaks below 0.
 #'
 #' With \code{"robust"} each pair is, with some probability, a pair of
 #' unrelated frequencies instead, two draws from that same distribution,
@@ -1050,8 +1151,13 @@ calcReplicateConcordance <- function(whe,
 #' simulation it was too narrow: the nominal 95\% interval held the true
 #' value in about nine data sets in ten, and in fewer where the estimate
 #' was biased, so it is best read as a lower bound on the uncertainty.
-#' The resampling uses R's random number generator, so set a seed for a
-#' reproducible interval.
+#' Bias-corrected percentiles of the same resamples did no better overall.
+#' A profile likelihood, which treats the pairs as independent, did a
+#' little better on average while the samples shared one overdispersion
+#' and their sites were independent, but much worse when the samples'
+#' overdispersions differed, and worse the more the sites of a library
+#' were correlated. The resampling uses R's random number generator, so
+#' set a seed for a reproducible interval.
 #'
 #' The estimate is much the slowest step of the replicate check, because
 #' the likelihood of every pair is integrated over its unknown frequency
@@ -1066,10 +1172,40 @@ calcReplicateConcordance <- function(whe,
 #'
 #' One value for all samples is a simplification: in the dilution series
 #' of Farjo \emph{et al.} (2024) the overdispersion of spiked-in variants
-#' rose with the cycle threshold of the sample. An overdispersion for each
-#' replicate group, from a covariate such as viral load, can be passed to
+#' rose with the cycle threshold of the sample, that is, as its input
+#' fell. Input is not the only cause of such differences: samples held in
+#' another medium, or prepared by another protocol, can differ in
+#' overdispersion at the same input. One value for samples that differ
+#' several-fold is too small for the most dispersed, whose genuine variants
+#' the test then flags, and too large for the least, whose discordant ones
+#' it passes. Where samples fall into groups of similar input and
+#' preparation, estimate the overdispersion within each group, on the
+#' columns of the object that hold its samples, and pass the values to
 #' \code{\link{calcReplicateConcordance}} and \code{\link{ConcordanceRule}}
-#' as a named vector.
+#' as a vector named by replicate group; each estimate needs twenty pairs
+#' or more. One value need not hold at every frequency either: a bias
+#' towards one allele multiplies the odds of that allele, and one that
+#' differed between libraries would add spread that, relative to the
+#' model's own, is largest near 50\% and smallest towards 0 and 100\%, so
+#' that where the frequencies of the pairs span a wide range the test may
+#' flag those nearest 50\% more often than its level.
+#'
+#' Two kinds of pair mislead the robust estimate, and its output does not
+#' identify them. First, artefacts that arise at a fixed rate per read,
+#' in both libraries, agree about as closely as binomial sampling allows;
+#' where a caller reports many of them, they enter as agreeing pairs and
+#' pull the estimate below the overdispersion of genuine variants. Where
+#' they lie at low frequencies, as those of callers without a frequency
+#' limit often do, they can be kept out by setting the calls below a
+#' floor such as 1\% to \code{NA}, in a copy of the object, and giving
+#' the floor as \code{detectionLimit}. Second, where samples differ in
+#' overdispersion, some pairs of the more dispersed samples look
+#' unrelated and are set aside, which pulls the estimate below what all
+#' the pairs would give, towards the value of the less dispersed. The
+#' interval widens and \code{unrelated_share} rises, as they do with
+#' discordant pairs. An estimate from variants known to be genuine, with
+#' \code{"likelihood"}, is free of the first, and estimates within groups
+#' of similar samples avoid the second.
 #'
 #' @references
 #' Farjo M \emph{et al.} (2024). Within-host evolutionary dynamics and

@@ -938,6 +938,58 @@ value for all samples is itself a simplification: where viral load varies, so
 does the number of templates, and a named vector gives each replicate group its
 own value.
 
+Viral load is not the only cause of such differences. Samples held in another
+medium, or prepared by another protocol, can differ in overdispersion at the
+same input, and one value for samples that differ several-fold flags genuine
+variants of the most dispersed and passes discordant ones of the least. Where
+the samples fall into groups of similar input and preparation, estimate the
+value within each group, which needs twenty pairs or more, and pass the values
+by replicate group:
+
+```{r qc-overdispersion-groups, eval = FALSE}
+## 'input' is a column of colData that puts each sample in a group, the
+## same for all its replicates, and 'limit' the caller's reporting limit,
+## NA for none
+rho <- unlist(lapply(unique(whe$input), function(level) {
+    part <- whe[, whe$input == level]
+    value <- estimateOverdispersion(part, detectionLimit = limit,
+                                    nBoot = 0)$overdispersion
+    groups <- setdiff(part$replicate_group, NA)
+    setNames(rep(value, length(groups)), groups)
+}))
+calcReplicateConcordance(whe, overdispersion = rho, detectionLimit = limit)
+```
+
+The robust estimate has two blind spots of its own. Artefacts that arise at a
+fixed rate per read, in both libraries alike, agree about as closely as binomial
+sampling allows, and when a caller reports many of them, they pull the estimate
+down. Where they lie at low frequencies, a floor keeps them out: set the calls
+below it to `NA` in a copy of the object, and give the floor as
+`detectionLimit`, so that the selection it makes is modelled.
+
+```{r qc-overdispersion-floor, eval = FALSE}
+floored <- whe
+## detectionLimit applies to count over depth, so the floor does too. An
+## altCount assay is used where it holds a count; elsewhere the count is
+## altFreq times totalDepth, rounded
+depth <- SummarizedExperiment::assay(floored, "totalDepth")
+count <- round(SummarizedExperiment::assay(floored, "altFreq") * depth)
+if ("altCount" %in% SummarizedExperiment::assayNames(floored)) {
+    recorded <- SummarizedExperiment::assay(floored, "altCount")
+    count[!is.na(recorded)] <- recorded[!is.na(recorded)]
+}
+SummarizedExperiment::assay(floored, "altFreq")[count / depth < 0.01] <- NA
+estimateOverdispersion(floored, detectionLimit = 0.01)
+```
+
+The second blind spot is a difference in overdispersion between samples: some
+pairs of the more dispersed samples look unrelated and are set aside, which
+pulls the estimate below what all the pairs would give, towards the value of the
+less dispersed. The interval widens and `unrelated_share` rises, as they do with
+discordant pairs. An estimate from variants known to be genuine, such as a
+spike-in, with `method = "likelihood"`, is free of the first, and estimates
+within groups of similar samples avoid the second.
+
 ### Calls reported by one replicate
 
 A variant caller reports frequencies above some limit, and that limit affects a
@@ -946,7 +998,15 @@ the other was not measured at 0% there; it was measured below the limit, which
 for a limit of 3% is no disagreement at all. And the pairs that reach the
 object were selected for clearing the limit, which makes pairs near it look
 more alike than they are. Giving the rule the caller's limit as
-`detectionLimit` models both.
+`detectionLimit` models both. Give it even when only the sites both replicates
+called are tested, since they too were selected for clearing it. Whether a
+caller's limit is on frequency shows in its calls: a limit on frequency leaves
+no call below it at any depth but keeps calls of a few reads where the depth is
+low, while a limit on the number of reads leaves no call of fewer reads at any
+depth, so that the lowest frequency called falls as the depth rises.
+`detectionLimit` describes only a limit on frequency. A caller with both limits
+is described by it only at depths where its limit on frequency is at least as
+strict.
 
 What happens to a site that one replicate did not call is your decision,
 through `requireBothDetected`. `TRUE`, the default, fails it, as the tolerance
@@ -968,14 +1028,41 @@ p-value is large. `depth_imputed` is `TRUE` because the table of replicate 2 has
 no row for the site and so no depth; the median depth of the calls that
 replicate did make stands in for it.
 
+That stand-in is fair where coverage is even. At low input a library can lose
+stretches of its coverage, and there the stand-in makes a site that the library
+did not cover look like one sequenced deeply without the variant. Before testing
+calls that one replicate made alone, copy the object and put into its
+`totalDepth` each library's depth at the sites it did not call, from a coverage
+table. The table should list every position, covered or not
+(`samtools depth -aa`), and count reads as the caller does; a depth of 0 leaves
+the call untested.
+
 The default stays at `TRUE` because the test cannot show that a call is
 genuine. A p-value measures disagreement, and a call seen once, just above the
 limit, agrees perfectly well with a second replicate that missed it, whether it
 is a rare variant or an error.
 
+### Flags that gather
+
+The test takes each site on its own, but the sites of a library are not
+independent. Variants carried by the same genomes, such as the markers of a
+mixture of two strains, are read from the same templates in an amplicon and move
+together, so that they tend to be flagged together, though no more often than
+other sites. A fault in the preparation of one library shifts all of its sites
+at once, and a shift beyond the model's spread is flagged at many of them, which
+a count of the flagged sites by `replicate_group` shows. One value for samples
+that differ several-fold can be several times too small for the most dispersed
+of them, and a sample tested with such a value is likewise flagged at many of
+its sites, though neither library need be at fault. When the flags gather in one
+pair of replicates, or in one amplicon of a pair, they point to the pair or to
+that amplicon rather than to the sites. Such a pair is better examined as a
+whole than filtered site by site, and then sequenced again if one of its
+libraries is at fault or, if the value it was given was too small, tested again
+with an overdispersion estimated within a group of similar samples.
+
 ### What the two rules do to measured data
 
-The package's repository holds one data set in which the truth is known: a
+The package's repository holds a data set in which the truth is known: a
 dilution series from Farjo et al. (2024), in which a sample of the Alpha lineage
 was spiked into another at five proportions and three template levels, and each
 mixture was sequenced twice. Sixteen substitutions mark the spiked-in sample.
@@ -1006,6 +1093,33 @@ reports are not reproducible, and no p-value distinguishes the few that are.
 These figures are from one dilution series of one laboratory;
 `inst/scripts/analyse_replicate_data.R` in the repository computes them, and
 `inst/scripts/benchmark_concordance.R` the simulations that go with them.
+
+A second dilution series has known variants as well. In a study of cancer
+panels on dilutions of a reference sample of human DNA, three laboratories each
+made four libraries of every dilution with one of the study's assays;
+`inst/scripts/prepare_seqc2_data.R` in the repository fetches the calls and the
+known variants, and `inst/scripts/analyse_seqc2_data.R` analyses them. These
+libraries add little spread to binomial sampling. Two libraries that one
+laboratory made of one dilution at one input hold a genuine variant at one
+frequency, so every flag on such a pair is a false one. With the overdispersion
+estimated from the other laboratories' libraries of the same sample and input,
+the beta-binomial test at p at most 0.05 flagged 5.1% of the 3,103 variant
+pairs that both libraries reported, and the binomial test 8.1%. The 5.1% is
+uneven: 2.0% where the variant is expected at 0.5% or below, near the lowest
+frequency the assay calls, where two libraries that both report a variant are
+those that both read it high, and 6.4% above. With a floor of 0.5% applied to
+the calls and given as the detection limit the test flagged 4.7%. Libraries of
+two dilutions, taken as pairs, hold the same variants at frequencies that
+differ about five-fold, so every flag there is right. Of the 1,266 variant
+pairs that both such libraries reported the test flagged 97.9%, a tolerance of
+two points 44.8% and the default of five points 14.5%: a tolerance cannot flag
+two frequencies that both lie below it, whatever their ratio. The variants that
+the diluting sample itself carries, near one half or near fixation, were flagged
+more often in the same libraries: 7.8% with the overdispersion of the minor
+variants and 6.3% with one estimated from variants of their own kind, so a
+value estimated from one class of variant need not suit another. Section 7 of
+`inst/scripts/concordance_benchmark/benchmark_results.md` gives the details,
+and `inst/scripts/README.md` the sources and licence of the data.
 
 ## Masking primer sites
 
@@ -2295,9 +2409,9 @@ binomial test, which sides with the two-point tolerance: a p-value of 0.008.
 The second allows the libraries an overdispersion of 0.001, and there the same
 difference has a p-value of 0.12. Which reading is right
 turns on the overdispersion, and four calls cannot settle it: the value used
-here is of the size the dilution series of the quality-control section gave at
-its highest template level, and is an assumption for these samples. The same
-holds for the study's calls as a whole, which is why
+here is of the size the first dilution series of the quality-control section
+gave at its highest template level, and is an assumption for these samples. The
+same holds for the study's calls as a whole, which is why
 `inst/scripts/concordance_benchmark/benchmark_results.md` reports how many of
 them a rule flags as a function of the overdispersion and gives no single
 count.
@@ -2624,8 +2738,8 @@ explain(flagReplicateDiscordance(whe_rep, method = "betabinom",
 ```
 
 This one is a warning, and the result is returned with that site unflagged. Set
-`detectionLimit` to the lowest frequency your caller reports, or leave
-`requireBothDetected` at `TRUE`.
+`detectionLimit` to the lowest frequency your caller reports or, if it has no
+such limit, leave `requireBothDetected` at `TRUE`.
 
 **An argument the method does not use.** Each method has its own settings, and
 one given to the wrong method is refused, not ignored.

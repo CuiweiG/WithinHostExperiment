@@ -58,8 +58,13 @@ replicates report, smoothed on the logit scale. The likelihood is that
 of the pair as the object holds it: given that it was kept, and with a
 replicate that made no call entered as a count below the detection
 limit (see \code{\link{calcReplicateConcordance}}). The estimate
-maximises the product over pairs, over a grid of overdispersions from 0
-to 1/3.
+maximises the product over pairs. The likelihood is computed on a grid
+of overdispersions from 0 to 1/3. Unless the best point is the top of
+the grid, the maximum is then placed between grid points by a
+parabola: on the log scale through the best point and its two
+neighbours, or, when the best point is 0 or the first positive point,
+on the linear scale through the first three points, with 0 as the
+estimate if that parabola peaks below 0.
 
 With \code{"robust"} each pair is, with some probability, a pair of
 unrelated frequencies instead, two draws from that same distribution,
@@ -75,8 +80,13 @@ several groups to mean anything; with one group none is given. In
 simulation it was too narrow: the nominal 95\% interval held the true
 value in about nine data sets in ten, and in fewer where the estimate
 was biased, so it is best read as a lower bound on the uncertainty.
-The resampling uses R's random number generator, so set a seed for a
-reproducible interval.
+Bias-corrected percentiles of the same resamples did no better overall.
+A profile likelihood, which treats the pairs as independent, did a
+little better on average while the samples shared one overdispersion
+and their sites were independent, but much worse when the samples'
+overdispersions differed, and worse the more the sites of a library
+were correlated. The resampling uses R's random number generator, so
+set a seed for a reproducible interval.
 
 The estimate is much the slowest step of the replicate check, because
 the likelihood of every pair is integrated over its unknown frequency
@@ -91,10 +101,40 @@ left to estimate from 2,000 pairs or more prints a message.
 
 One value for all samples is a simplification: in the dilution series
 of Farjo \emph{et al.} (2024) the overdispersion of spiked-in variants
-rose with the cycle threshold of the sample. An overdispersion for each
-replicate group, from a covariate such as viral load, can be passed to
+rose with the cycle threshold of the sample, that is, as its input
+fell. Input is not the only cause of such differences: samples held in
+another medium, or prepared by another protocol, can differ in
+overdispersion at the same input. One value for samples that differ
+several-fold is too small for the most dispersed, whose genuine variants
+the test then flags, and too large for the least, whose discordant ones
+it passes. Where samples fall into groups of similar input and
+preparation, estimate the overdispersion within each group, on the
+columns of the object that hold its samples, and pass the values to
 \code{\link{calcReplicateConcordance}} and \code{\link{ConcordanceRule}}
-as a named vector.
+as a vector named by replicate group; each estimate needs twenty pairs
+or more. One value need not hold at every frequency either: a bias
+towards one allele multiplies the odds of that allele, and one that
+differed between libraries would add spread that, relative to the
+model's own, is largest near 50\% and smallest towards 0 and 100\%, so
+that where the frequencies of the pairs span a wide range the test may
+flag those nearest 50\% more often than its level.
+
+Two kinds of pair mislead the robust estimate, and its output does not
+identify them. First, artefacts that arise at a fixed rate per read,
+in both libraries, agree about as closely as binomial sampling allows;
+where a caller reports many of them, they enter as agreeing pairs and
+pull the estimate below the overdispersion of genuine variants. Where
+they lie at low frequencies, as those of callers without a frequency
+limit often do, they can be kept out by setting the calls below a
+floor such as 1\% to \code{NA}, in a copy of the object, and giving
+the floor as \code{detectionLimit}. Second, where samples differ in
+overdispersion, some pairs of the more dispersed samples look
+unrelated and are set aside, which pulls the estimate below what all
+the pairs would give, towards the value of the less dispersed. The
+interval widens and \code{unrelated_share} rises, as they do with
+discordant pairs. An estimate from variants known to be genuine, with
+\code{"likelihood"}, is free of the first, and estimates within groups
+of similar samples avoid the second.
 }
 \examples{
 ## Forty sites in two replicates of one sample, simulated with an

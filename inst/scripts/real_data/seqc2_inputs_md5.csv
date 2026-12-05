@@ -1,0 +1,4 @@
+"file","url","md5"
+"inst/scripts/real_data/seqc2/ROC2.tar.gz","https://ndownloader.figshare.com/files/25815998","75f76320c47fa53751fbfc2a6ed47f68"
+"inst/scripts/real_data/seqc2/KnownPositives_hg19ToHg38.vcf.gz","https://ndownloader.figshare.com/files/41951184","d511c1cb5b96c273faeefdb25d9c660b"
+"inst/scripts/real_data/seqc2/KnownNegatives_hg38.bed.gz","https://ndownloader.figshare.com/files/41951178","f6b508b7eaa5eecb43f9c3a486e0d21c"

@@ -54,7 +54,8 @@ A \code{DataFrame} with one row per site and pair of replicates
     \item{depth_imputed}{\code{TRUE} when the depth of the replicate
       that did not call the site was not recorded and the median depth
       of that sample's calls stands in for it, or, for a sample with no
-      call at all, the depth of the other replicate at the site.}
+      call at all or none with a recorded depth, the depth of the other
+      replicate at the site.}
     \item{freq_diff}{The statistic: the difference in frequency, or,
       for a site one replicate did not call, the reported frequency
       less \code{detectionLimit}.}
@@ -125,6 +126,29 @@ was not cut there, and the limit is not applied to that pair. The limit
 is the caller's lower limit on the alternative allele; an upper limit
 that removed calls near fixation is not modelled.
 
+Give the limit whenever the caller has one, even with
+\code{requireBothDetected = TRUE}: the pairs in which both replicates
+called the site were selected for clearing the limit, so that near it
+they look more alike than they are, and a test given no limit does not
+allow for that. A limit on frequency leaves no call below it at any
+depth but keeps calls of a few reads where the depth is low; a limit
+on the number of reads leaves no call of fewer reads at any depth, so
+that the lowest frequency called falls as the depth rises.
+\code{detectionLimit} describes only a limit on frequency. A caller
+with both limits is described by it only at depths where its limit on
+frequency is at least as strict. The depth of a replicate that did not
+call a site is the one \code{totalDepth} records there. Where none is
+recorded, the median depth of the sample's calls stands in, or, if the
+sample has no call with a recorded depth, the other replicate's depth
+at the site; either is too high at a site the library did not cover.
+Before calls made by one replicate are tested, it is therefore best to
+put each library's depth at the sites it did not call, from a coverage
+table, into the \code{totalDepth} of a copy of the object kept for the
+test. This matters most at low input, where a library can lose
+stretches of its coverage. The table should list every position,
+covered or not, and count reads as the caller does; a depth of 0
+leaves the call untested.
+
 \strong{What the test does not say.} A small p-value says that the two
 replicates differ by more than the model's sampling explains. It does
 not say which replicate is right, and a large p-value is not evidence
@@ -136,6 +160,25 @@ that library preparation adds. In the dilution series of Farjo
 spread was many times the binomial one for variants known to be
 genuine, and \code{"binomial"} flagged most of them; it is provided
 for comparison.
+
+\strong{Flags that gather.} The test takes each site on its own, but
+the sites of a library are not independent. Variants carried by the
+same genomes, such as the markers of a mixture of two strains, are
+read from the same templates in an amplicon and move together, so that
+they tend to be flagged together, though no more often than other
+sites. A fault in the preparation of one library shifts all of its
+sites at once, and a shift beyond the model's spread is flagged at
+many of them. One value for samples that differ several-fold can be
+several times too small for the most dispersed of them (see
+\code{\link{estimateOverdispersion}}), and a sample tested with such a
+value is likewise flagged at many of its sites, though neither library
+need be at fault. Flags that gather in one pair of replicates, or in
+one amplicon of a pair, point to the pair or to that amplicon rather
+than to the sites. Such a pair is better examined as a whole than
+filtered site by site, and then sequenced again if one of its
+libraries is at fault or, if the value it was given was too small,
+tested again with an overdispersion estimated within a group of
+similar samples.
 }
 \examples{
 rep1 <- system.file("extdata", "test_donor_rep1.vcf",

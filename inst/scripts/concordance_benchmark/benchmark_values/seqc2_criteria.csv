@@ -1,0 +1,12 @@
+"criterion","kept_genuine","kept_shared","kept_B.only","kept_spike.in","kept_negative","kept_out.of.place","kept_unknown","of_genuine","of_shared","of_B.only","of_spike.in","of_negative","of_out.of.place","of_unknown"
+"no replicate rule (union)",3826,1980,648,1326,237,0,1285,3826,1980,648,1326,237,0,1285
+"intersection",3103,1980,648,1323,25,0,546,3826,1980,648,1326,237,0,1285
+"intersection, both at least 0.5%",1891,1980,648,1285,0,0,258,3826,1980,648,1326,237,0,1285
+"intersection, both at least 1%",1014,1980,648,1003,0,0,136,3826,1980,648,1326,237,0,1285
+"intersection, within 1 point",3077,1559,367,1315,25,0,534,3826,1980,648,1326,237,0,1285
+"intersection, within 2 points",3102,1846,540,1323,25,0,544,3826,1980,648,1326,237,0,1285
+"intersection, within 5 points",3103,1980,645,1323,25,0,546,3826,1980,648,1326,237,0,1285
+"intersection, then the test at FDR 5%, binomial",3103,1980,648,1323,25,0,546,3826,1980,648,1326,237,0,1285
+"intersection, then the test at FDR 5%, other laboratories",3103,1980,648,1323,25,0,546,3826,1980,648,1326,237,0,1285
+"intersection, then the test at FDR 5%, robust, level",3103,1980,648,1323,25,0,546,3826,1980,648,1326,237,0,1285
+"intersection, then the test at FDR 5%, robust, all calls",3103,1980,648,1323,25,0,546,3826,1980,648,1326,237,0,1285

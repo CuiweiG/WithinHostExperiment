@@ -22,4 +22,8 @@ readme_figure_output/
 inst/scripts/concordance_benchmark/figures/*.pdf
 inst/scripts/concordance_benchmark/figures/quick_*
 inst/scripts/concordance_benchmark/benchmark_values/quick_*
+# The inputs that inst/scripts/prepare_seqc2_data.R fetches are kept by
+# figshare at fixed addresses with published checksums; they are
+# fetched, not tracked.
+inst/scripts/real_data/seqc2/
 tests/testthat/_problems/

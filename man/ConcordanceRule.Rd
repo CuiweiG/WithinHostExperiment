@@ -73,8 +73,10 @@ Neither of the first two arguments is converted from another
   site that one replicate of a pair did not call, and tests the sites
   that both called. \code{requireBothDetected = FALSE} with a
   \code{detectionLimit} tests those sites as well, the silent replicate
-  entering as a count below the limit; without a \code{detectionLimit}
-  they cannot be tested and are left unflagged, with a warning.
+  entering as a count below the limit. None of them can be tested
+  without a \code{detectionLimit}, nor with one if the call lies below
+  the limit or the silent replicate has a depth of 0. Sites that cannot
+  be tested are left unflagged, with a warning.
 }
 \examples{
 rule <- ConcordanceRule(freqTolerance = 0.05)

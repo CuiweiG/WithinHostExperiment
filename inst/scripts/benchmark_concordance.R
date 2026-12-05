@@ -41,8 +41,9 @@
 ##   figures/sim_*.png                 figures (300 dpi); the vector copies
 ##                                     beside them are not tracked
 ##
-## Every task draws from its own seed, so the results do not depend on the
-## number of workers or on which worker runs which task.
+## Each task sets a seed computed from SEED and from its place in the run,
+## so the results do not depend on the number of workers or on which
+## worker runs which task.
 
 suppressPackageStartupMessages(library(parallel))
 if (!file.exists("DESCRIPTION") ||

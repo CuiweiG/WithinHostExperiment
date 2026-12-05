@@ -2,10 +2,10 @@
 ## plot_concordance_benchmark.R
 ##
 ## Draws the figures of the replicate concordance benchmark from the values
-## that benchmark_concordance.R (simulation) and analyse_replicate_data.R
-## (measured data) wrote to benchmark_values in
+## that benchmark_concordance.R (simulation), analyse_replicate_data.R and
+## analyse_seqc2_data.R (measured data) wrote to benchmark_values in
 ## inst/scripts/concordance_benchmark. It simulates and tests nothing, so
-## the figures can be redrawn without repeating either.
+## the figures can be redrawn without repeating any of them.
 ##
 ## Run from the package root of a clone:
 ##   Rscript inst/scripts/plot_concordance_benchmark.R
@@ -502,6 +502,121 @@ if (have("real_dilution_markers", "real_dilution_marker_rates",
         theme_bench()
     fig <- p_scatter + p_rates + p_rho + plot_layout(widths = c(1, 1.2, 0.8))
     save_figure(tagged(fig), "real_dilution", 80)
+}
+
+## ---- SEQC2 ------------------------------------------------------------------
+## panels: a frequencies of the genuine variants in the two libraries of a
+## pair, of one condition and of two dilutions; b site-pairs of one
+## condition flagged, all falsely, by the frequency expected; c site-pairs
+## of two dilutions flagged, all rightly, by criterion; d overdispersion
+## of the genuine variants by level
+
+if (have("seqc2_genuine_pairs", "seqc2_unlike_pairs", "seqc2_rates",
+         "seqc2_tolerance", "seqc2_overdispersion")) {
+    sq_levels <- c("Df 25", "Ef 10", "Ef 25", "EfIS 50", "Ep 25")
+    two <- "Df 25 with Ef 25"
+    gp <- rbind(read_values("seqc2_genuine_pairs"),
+                transform(read_values("seqc2_unlike_pairs"), level = two))
+    gp$level <- factor(gp$level, levels = c(sq_levels, two))
+    p_scatter <- ggplot(gp, aes(alt1 / depth1, alt2 / depth2)) +
+        geom_abline(linewidth = 0.3, colour = "grey40") +
+        geom_point(aes(colour = level, shape = level), size = 0.5,
+                   alpha = 0.6) +
+        scale_x_log10(breaks = c(0.001, 0.01, 0.1),
+                      labels = c("0.1%", "1%", "10%")) +
+        scale_y_log10(breaks = c(0.001, 0.01, 0.1),
+                      labels = c("0.1%", "1%", "10%")) +
+        scale_colour_manual(values = c(okabe_ito[c(1, 2, 3, 4, 6)],
+                                       "grey35"), name = NULL) +
+        scale_shape_manual(values = c(rep(16, 5), 4), name = NULL) +
+        guides(colour = guide_legend(nrow = 3,
+                                     override.aes = list(size = 1.2,
+                                                         alpha = 1))) +
+        labs(x = "Frequency, first library", y = "Frequency, second library") +
+        theme_bench()
+    rates <- read_values("seqc2_rates")
+    genuine <- rates[rates$decided == "pair" & rates$category == "genuine" &
+                         rates$reported == "both" &
+                         rates$rule %in% c("binomial", "other laboratories"), ]
+    tests <- c("Binomial test", "Beta-binomial test")
+    genuine$test <- factor(tests[match(genuine$rule, c(
+        "binomial", "other laboratories"))], levels = tests)
+    ## the site-pairs of one condition by the frequency the variant is
+    ## expected to have in their sample, without a floor and with the
+    ## floor of 0.5% given as the limit
+    own <- "expected in its own sample, "
+    bands <- c("up to 0.2%", "0.2% to 0.5%", "0.5% to 1%", "1% to 2%",
+               "2% to 5%", "above 5%")
+    floors <- c("No floor", "Floor 0.5%, as the limit")
+    b <- genuine[genuine$unit == "pair" &
+                     genuine$setting %in% c("no floor", "floor 0.5%") &
+                     genuine$stratum %in% paste0(own, bands), ]
+    b$band <- factor(sub(own, "", b$stratum, fixed = TRUE), levels = bands)
+    b$floor <- factor(floors[match(b$setting, c("no floor", "floor 0.5%"))],
+                      levels = floors)
+    ## a band the floor leaves a handful of site-pairs has no rate to show
+    b <- b[b$tested >= 50, ]
+    p_bands <- ggplot(b, aes(band, estimate, colour = test, shape = floor)) +
+        geom_hline(yintercept = 0.05, linetype = "dashed", linewidth = 0.3,
+                   colour = "grey40") +
+        geom_pointrange(aes(ymin = lower, ymax = upper),
+                        position = position_dodge(width = 0.7),
+                        linewidth = 0.3, size = 0.15, fill = "white") +
+        scale_x_discrete(labels = function(l) sub(" to ", "\nto ", sub(
+            "up to ", "up to\n", sub("above ", "above\n", l)))) +
+        scale_y_continuous(limits = c(0, NA),
+                           labels = function(x) paste0(100 * x, "%")) +
+        scale_colour_manual(values = okabe_ito[c(2, 1)], name = NULL) +
+        scale_shape_manual(values = c(16, 21), name = NULL) +
+        guides(colour = guide_legend(order = 1, nrow = 1),
+               shape = guide_legend(order = 2, nrow = 1)) +
+        labs(x = "Expected frequency", y = "One condition:\nflagged, falsely") +
+        theme_bench() +
+        theme(legend.box = "vertical", legend.spacing.y = grid::unit(0, "mm"))
+    ## the site-pairs of two dilutions by criterion
+    tol <- read_values("seqc2_tolerance")
+    tol <- tol[tol$unit == "unlike" & tol$stratum == "all", ]
+    u <- genuine[genuine$unit == "unlike" & genuine$setting == "no floor" &
+                     genuine$stratum == "all", ]
+    crit <- c("Fixed,\n2 points", "Fixed,\n5 points", "Binomial\ntest",
+              "Beta-\nbinomial\ntest")
+    flagged <- rbind(
+        data.frame(criterion = crit[match(tol$tolerance, c(0.02, 0.05))],
+                   tol[, c("estimate", "lower", "upper")]),
+        data.frame(criterion = crit[2L + match(u$rule, c(
+            "binomial", "other laboratories"))],
+            u[, c("estimate", "lower", "upper")]))
+    flagged$criterion <- factor(flagged$criterion, levels = crit)
+    p_unlike <- ggplot(flagged, aes(criterion, estimate)) +
+        geom_pointrange(aes(ymin = lower, ymax = upper), linewidth = 0.3,
+                        size = 0.15) +
+        scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25),
+                           labels = function(x) paste0(100 * x, "%")) +
+        labs(x = NULL, y = "Two dilutions:\nflagged, rightly") +
+        theme_bench()
+    rho <- read_values("seqc2_overdispersion")
+    rho <- rho[rho$kind == "level" & rho$unit != "Bf 25" &
+                   rho$setting %in% c("no floor", "floor 0.5%"), ]
+    rho$unit <- factor(rho$unit, levels = sq_levels)
+    rho$setting <- factor(floors[match(rho$setting, c("no floor",
+                                                      "floor 0.5%"))],
+                          levels = floors)
+    ## black and grey, since the colours of panel a stand for the levels
+    p_rho <- ggplot(rho, aes(unit, 1e4 * overdispersion, colour = setting,
+                             shape = setting)) +
+        geom_pointrange(aes(ymin = 1e4 * lower, ymax = 1e4 * upper),
+                        position = position_dodge(width = 0.5),
+                        linewidth = 0.4, size = 0.2, fill = "white") +
+        scale_x_discrete(labels = function(l) sub(" ", "\n", l)) +
+        scale_colour_manual(values = c("black", "grey45"), name = NULL) +
+        scale_shape_manual(values = c(16, 21), name = NULL) +
+        guides(colour = guide_legend(ncol = 1)) +
+        labs(x = "Sample and input (ng)",
+             y = expression("Overdispersion" ~ (10^-4))) +
+        theme_bench()
+    fig <- p_scatter + (p_bands / p_unlike + plot_layout(heights = c(1.2, 1))) +
+        p_rho + plot_layout(widths = c(1, 1.25, 0.9))
+    save_figure(tagged(fig), "seqc2", 105)
 }
 
 ## ---- Bendall et al. ----------------------------------------------------------
