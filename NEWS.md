@@ -1,3 +1,19 @@
+# WithinHostExperiment 1.1.4
+
+## Documentation
+
+* The vignette says so when MSA2dist is not installed. The chunk that
+  passes consensus sequences to it used to print nothing in that case,
+  while the text after it quotes the `Ka/Ks` table.
+
+## Tests
+
+* Subsetting is checked to keep the assays, `rowRanges` and `colData`
+  in step, including for objects left with no site or no sample.
+  Splitting an object by rows or by columns and combining the parts
+  with `combineRows()` or `combineCols()` gives the object back, and an
+  object is unchanged by `saveRDS()` and `readRDS()`.
+
 # WithinHostExperiment 1.1.3
 
 ## Corrections

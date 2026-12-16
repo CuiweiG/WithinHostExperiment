@@ -4,6 +4,9 @@ library(S4Vectors)
 library(SummarizedExperiment)
 library(GenomicRanges)
 
+## The columns of an object's qcLog, as a plain list.
+.log_cols <- function(x) as.list(as.data.frame(qcLog(x)))
+
 # ---- combineRows ----
 
 test_that("combineRows combines WHE objects by rows", {
@@ -56,6 +59,43 @@ test_that("combineRows() matches samples by name (was: bound by position under t
                  "argument 2 lacks 1 of the first object's samples \\(recipient\\)")
 })
 
+test_that("splitting by rows and combining gives the object back", {
+    data(example_whe, package = "WithinHostExperiment")
+    top  <- flagISNV(example_whe[1:7, ], ISNVFilter())
+    rest <- flagISNV(example_whe[-(1:7), ], ISNVFilter(minDepth = 500L))
+    merged <- combineRows(top, rest)
+    expect_true(validObject(merged))
+    expect_identical(dimnames(merged), dimnames(example_whe))
+    for (nm in setdiff(assayNames(example_whe), "qcPass")) {
+        expect_identical(assay(merged, nm), assay(example_whe, nm))
+    }
+    expect_identical(assay(merged, "qcPass"),
+                     rbind(assay(top, "qcPass"), assay(rest, "qcPass")))
+    expect_identical(as.data.frame(rowRanges(merged)),
+                     as.data.frame(rowRanges(example_whe)))
+    expect_identical(GenomeInfoDb::seqlengths(merged),
+                     GenomeInfoDb::seqlengths(example_whe))
+    expect_identical(as.data.frame(colData(merged)),
+                     as.data.frame(colData(example_whe)))
+    expect_identical(metadata(merged), metadata(example_whe))
+    ## the logs and filters of both parts, in the order of the arguments
+    expect_identical(.log_cols(merged),
+                     Map(c, .log_cols(top), .log_cols(rest)))
+    expect_identical(qcFilters(merged), c(qcFilters(top), qcFilters(rest)))
+})
+
+test_that("combineRows() with an object that holds no site adds none", {
+    data(example_whe, package = "WithinHostExperiment")
+    for (merged in list(combineRows(example_whe[0, ], example_whe),
+                        combineRows(example_whe, example_whe[0, ]))) {
+        expect_true(validObject(merged))
+        expect_identical(as.data.frame(rowRanges(merged)),
+                         as.data.frame(rowRanges(example_whe)))
+        expect_identical(assay(merged, "altFreq"),
+                         assay(example_whe, "altFreq"))
+    }
+})
+
 # ---- combineCols ----
 
 test_that("combineCols() matches sites by position and alleles (was: bound by position)", {
@@ -91,6 +131,35 @@ test_that("combineCols merges qcLogs from both objects", {
     whe2 <- flagISNV(example_whe[, 2], ISNVFilter(minDepth = 500L))
     merged <- combineCols(whe1, whe2)
     expect_true(nrow(qcLog(merged)) >= 2L)
+})
+
+test_that("splitting by columns and combining gives the object back", {
+    data(example_whe, package = "WithinHostExperiment")
+    merged <- combineCols(example_whe[, 1], example_whe[, 2],
+                          example_whe[, 3])
+    expect_true(validObject(merged))
+    expect_identical(dimnames(merged), dimnames(example_whe))
+    for (nm in assayNames(example_whe)) {
+        expect_identical(assay(merged, nm), assay(example_whe, nm))
+    }
+    expect_identical(as.data.frame(colData(merged)),
+                     as.data.frame(colData(example_whe)))
+    expect_identical(as.data.frame(rowRanges(merged)),
+                     as.data.frame(rowRanges(example_whe)))
+    expect_identical(GenomeInfoDb::seqlengths(merged),
+                     GenomeInfoDb::seqlengths(example_whe))
+    expect_identical(metadata(merged), metadata(example_whe))
+    expect_identical(as.data.frame(transmissionPairs(merged)),
+                     as.data.frame(transmissionPairs(example_whe)))
+
+    ## the logs and filters of every part, in the order of the arguments
+    d <- flagISNV(example_whe[, 1], ISNVFilter())
+    r <- flagISNV(example_whe[, 2], ISNVFilter(minDepth = 500L))
+    flagged <- combineCols(d, r)
+    expect_identical(assay(flagged, "qcPass"),
+                     cbind(assay(d, "qcPass"), assay(r, "qcPass")))
+    expect_identical(.log_cols(flagged), Map(c, .log_cols(d), .log_cols(r)))
+    expect_identical(qcFilters(flagged), c(qcFilters(d), qcFilters(r)))
 })
 
 # ---- VRanges -> WHE ----

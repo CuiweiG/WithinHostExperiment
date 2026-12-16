@@ -196,6 +196,98 @@ test_that("subsetting preserves qcLog and qcFilters", {
     expect_equal(length(qcFilters(sub_rc)), length(qcFilters(whe)))
 })
 
+test_that("subsetting keeps assays, rowRanges and colData in step", {
+    data(example_whe, package = "WithinHostExperiment")
+    whe <- flagISNV(example_whe, ISNVFilter())
+    i <- c(5L, 2L, 9L)
+    j <- c("recipient", "donor")
+    sub <- whe[i, j]
+    expect_true(validObject(sub))
+    for (nm in assayNames(whe)) {
+        expect_identical(assay(sub, nm), assay(whe, nm)[i, j, drop = FALSE])
+    }
+    expect_identical(rowRanges(sub), rowRanges(whe)[i])
+    expect_identical(colData(sub), colData(whe)[j, , drop = FALSE])
+    expect_identical(colnames(sub), as.character(colData(sub)$sample_id))
+    expect_identical(metadata(sub), metadata(whe))
+
+    ## logical and negative subscripts select the same sites
+    keep <- rep(c(TRUE, FALSE), length.out = nrow(whe))
+    expect_identical(whe[keep, ], whe[which(keep), ])
+    expect_identical(whe[-(1:3), ], whe[seq(4L, nrow(whe)), ])
+})
+
+# ---- Empty objects ----
+
+test_that("an object without sites or without samples stays valid", {
+    data(example_whe, package = "WithinHostExperiment")
+    whe <- flagISNV(example_whe, ISNVFilter())
+    no_sites   <- whe[0, ]
+    no_samples <- whe[, 0]
+    neither    <- whe[0, 0]
+    expect_identical(dim(no_sites), c(0L, ncol(whe)))
+    expect_identical(dim(no_samples), c(nrow(whe), 0L))
+    expect_identical(dim(neither), c(0L, 0L))
+    for (x in list(no_sites, no_samples, neither)) {
+        expect_s4_class(x, "WithinHostExperiment")
+        expect_true(validObject(x))
+        expect_identical(assayNames(x), assayNames(whe))
+        expect_identical(qcLog(x), qcLog(whe))
+        expect_identical(qcFilters(x), qcFilters(whe))
+    }
+    expect_identical(colData(no_sites), colData(whe))
+    expect_identical(rowRanges(no_samples), rowRanges(whe))
+    expect_output(show(no_sites), sprintf(
+        "with 0 variant sites and %d samples", ncol(whe)))
+    expect_output(show(no_samples), sprintf(
+        "with %d variant sites and 0 samples", nrow(whe)))
+    expect_identical(dim(passedISNV(no_sites)), c(0L, ncol(whe)))
+    expect_identical(nrow(transmissionPairs(no_samples)), 0L)
+})
+
+test_that("the constructor accepts zero sites", {
+    whe <- WithinHostExperiment(
+        assays    = list(altFreq = matrix(numeric(), nrow = 0, ncol = 1)),
+        rowRanges = GRanges(),
+        colData   = DataFrame(sample_id = "S1"))
+    expect_true(validObject(whe))
+    expect_identical(dim(whe), c(0L, 1L))
+    expect_identical(dim(assay(whe, "qcPass")), c(0L, 1L))
+    expect_identical(colnames(whe), "S1")
+    flagged <- flagISNV(whe, ISNVFilter())
+    expect_identical(dim(flagged), c(0L, 1L))
+    expect_identical(qcLog(flagged)$step,
+                     c("min_freq_filter", "max_freq_filter"))
+    expect_true(all(qcLog(flagged)$n_flagged == 0L))
+})
+
+# ---- Dimnames ----
+
+test_that("columns are named by sample_id and rows by a named rowRanges", {
+    gr <- GRanges("seg", IRanges::IRanges(c(10, 20, 30), width = 1))
+    freq <- cbind(c(0.1, 0.2, 0.3), c(0.15, NA, 0.25))
+    whe <- WithinHostExperiment(
+        assays    = list(altFreq = freq, totalDepth = matrix(1000L, 3, 2)),
+        rowRanges = gr,
+        colData   = DataFrame(sample_id = c("a", "b")))
+    expect_identical(dimnames(whe), list(NULL, c("a", "b")))
+    expect_identical(rownames(colData(whe)), c("a", "b"))
+    for (nm in assayNames(whe)) {
+        expect_identical(colnames(assay(whe, nm)), c("a", "b"))
+    }
+
+    names(gr) <- c("v1", "v2", "v3")
+    named <- WithinHostExperiment(
+        assays    = list(altFreq = freq),
+        rowRanges = gr,
+        colData   = DataFrame(sample_id = c("a", "b")))
+    expect_identical(dimnames(named), list(c("v1", "v2", "v3"), c("a", "b")))
+    sub <- named[c("v3", "v1"), "b"]
+    expect_identical(dimnames(sub), list(c("v3", "v1"), "b"))
+    expect_identical(unname(assay(sub, "altFreq")[, "b"]), c(0.25, 0.15))
+    expect_identical(start(rowRanges(sub)), c(30L, 10L))
+})
+
 # ---- Validity ----
 
 test_that("WithinHostExperiment validity rejects invalid qcPass type", {
@@ -236,4 +328,64 @@ test_that("qcLog<- and qcFilters<- replacement methods work", {
     qcFilters(whe) <- list(ISNVFilter())
     expect_equal(length(qcFilters(whe)), 1L)
     expect_s4_class(qcFilters(whe)[[1]], "ISNVFilter")
+})
+
+# ---- Serialisation ----
+
+test_that("an object is unchanged by saveRDS() and readRDS()", {
+    gr <- GRanges("seg", IRanges::IRanges(c(10, 20, 30), width = 1))
+    GenomeInfoDb::seqlengths(gr) <- c(seg = 1000L)
+    mcols(gr)$ref <- c("A", "C", "G")
+    mcols(gr)$alt <- c("G", "T", "A")
+    freq  <- cbind(r1 = c(0.10, 0.20, 0.30), r2 = c(0.11, 0.40, NA))
+    depth <- matrix(1000L, 3, 2, dimnames = dimnames(freq))
+    alt   <- matrix(as.integer(round(freq * depth)), 3, 2,
+                    dimnames = dimnames(freq))
+    whe <- WithinHostExperiment(
+        assays    = list(altFreq = freq, totalDepth = depth, altCount = alt),
+        rowRanges = gr,
+        colData   = DataFrame(sample_id = c("r1", "r2"),
+                              replicate_group = c("g", "g")),
+        metadata  = list(run = "x"))
+    ## two stored filters, one with a rule of each class
+    whe <- flagISNV(whe, ISNVFilter(replicateConc = ConcordanceRule(0.05)))
+    whe <- flagISNV(whe, ISNVFilter(replicateConc = ConcordanceRule(
+        method = "betabinom", overdispersion = 0.002)))
+
+    path <- tempfile(fileext = ".rds")
+    saveRDS(whe, path)
+    back <- readRDS(path)
+    unlink(path)
+    expect_true(validObject(back))
+    expect_identical(back, whe)
+    expect_identical(qcLog(back), qcLog(whe))
+    expect_identical(qcFilters(back), qcFilters(whe))
+
+    ## the restored object can be filtered and subset again
+    again <- flagISNV(back, ISNVFilter())
+    expect_gt(nrow(qcLog(again)), nrow(qcLog(back)))
+    expect_identical(dim(back[1:2, "r2"]), c(2L, 1L))
+})
+
+test_that("the shipped example_whe is a valid object", {
+    data(example_whe, package = "WithinHostExperiment")
+    expect_s4_class(example_whe, "WithinHostExperiment")
+    expect_true(validObject(example_whe))
+})
+
+# ---- updateObject ----
+
+test_that("updateObject() keeps the class and the QC slots", {
+    data(example_whe, package = "WithinHostExperiment")
+    whe <- flagISNV(example_whe, ISNVFilter())
+    up <- BiocGenerics::updateObject(whe)
+    expect_s4_class(up, "WithinHostExperiment")
+    expect_true(validObject(up))
+    expect_identical(qcLog(up), qcLog(whe))
+    expect_identical(qcFilters(up), qcFilters(whe))
+    for (nm in assayNames(whe)) {
+        expect_identical(assay(up, nm), assay(whe, nm))
+    }
+    expect_identical(rowRanges(up), rowRanges(whe))
+    expect_identical(colData(up), colData(whe))
 })

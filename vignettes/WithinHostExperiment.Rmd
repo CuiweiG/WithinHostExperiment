@@ -1739,6 +1739,8 @@ cons_cds <- consensusSequences(whe_qc, ref, minFreq = 0.03, region = cds_region)
 if (requireNamespace("MSA2dist", quietly = TRUE)) {
     kaks <- cons_cds |> MSA2dist::dnastring2kaks(model = "Li")
     kaks[, c("seq1", "seq2", "Ka", "Ks", "Ka/Ks")]
+} else {
+    cat("MSA2dist is not installed: the table described below is not shown.\n")
 }
 ```
 
