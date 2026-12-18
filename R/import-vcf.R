@@ -55,8 +55,18 @@ NULL
 #'   \code{seqlengths(rowRanges())}, whether or not a call lies on it. It
 #'   must name the sequences the calls lie on and be long enough to hold
 #'   them; see Details.
+#' @param strandCounts Logical scalar (default \code{FALSE}). Whether to
+#'   import the per-strand read counts the file carries, as four assays.
+#'   With them the strand-bias step of \code{\link{flagISNV}} runs, so
+#'   \code{TRUE} can change which calls pass; see Details.
 #'
-#' @return A \code{\link{WithinHostExperiment}}.
+#' @return A \code{\link{WithinHostExperiment}}. Besides the frequency,
+#'   depth and count assays it holds the logical assay \code{callerPass},
+#'   the caller's own verdict from the \code{FILTER} column, and the
+#'   column \code{variantType} of \code{rowRanges()}; with
+#'   \code{strandCounts = TRUE} also the assays \code{fwdAltCount},
+#'   \code{revAltCount}, \code{fwdTotalCount} and \code{revTotalCount}
+#'   when a file carries strand counts.
 #'
 #' @details
 #' \strong{Caller.} With \code{caller = "auto"} the layout is chosen
@@ -102,13 +112,25 @@ NULL
 #' that \code{genome} does not name is left without a length, with a
 #' warning.
 #'
-#' \strong{What is not read.} The \code{FILTER} column is not read, so a
-#' record the caller rejected (LoFreq's \code{sb_fdr} or
-#' \code{min_snvqual}, for instance) is imported as a call, and
-#' \code{\link{flagISNV}} judges it by its depth, frequency and read-count
-#' thresholds alone. To drop such records, read the file with
-#' \code{readVcf()}, keep those whose \code{FILTER} is \code{PASS} or
-#' \code{.}, write them to a file and import that:
+#' \strong{The caller's own filter.} The \code{FILTER} column is kept
+#' as the logical assay \code{callerPass}: \code{TRUE} where it reads
+#' \code{PASS}, \code{FALSE} where it names a filter the record failed
+#' (LoFreq's \code{sb_fdr} or \code{min_snvqual}, for instance), and
+#' \code{NA} where it reads \code{.}, which says that no filter was
+#' applied, and where the sample has no record. \code{PASS} is matched
+#' exactly, in capitals, as the VCF specification writes it: any other
+#' text, \code{pass} included, is taken as the name of a failed filter.
+#' The names of the failed filters are not kept. \code{FILTER} belongs
+#' to the record, so the alleles of a record with several alternative
+#' alleles get the same value, as do the samples of a multi-sample VCF
+#' object. The assay is a flag and changes no result: a record the
+#' caller rejected is still imported as a call, \code{\link{flagISNV}}
+#' judges it by its depth, frequency and read-count thresholds alone,
+#' and every statistic counts it. \code{\link{flagCallerRejected}} sets
+#' \code{qcPass} to \code{FALSE} for the rejected calls and records the
+#' step in \code{qcLog}. To drop such records instead, read the file
+#' with \code{readVcf()}, keep those whose \code{FILTER} is \code{PASS}
+#' or \code{.}, write them to a file and import that:
 #' \preformatted{
 #' vcf <- VariantAnnotation::readVcf(path)
 #' keep <- VariantAnnotation::filt(vcf) \%in\% c("PASS", ".")
@@ -122,36 +144,65 @@ NULL
 #' header line (the generic layout when it names none), the sample names
 #' from the VCF, and no \code{genome} can be given.
 #'
-#' Per-strand counts, such as LoFreq's \code{DP4} or Freebayes's
-#' \code{SAF} and \code{SAR}, are not imported. The strand-bias step of
-#' \code{flagISNV()} runs only when the assays \code{fwdAltCount} and
-#' \code{revAltCount} are present, so on an imported object it is skipped
-#' and leaves no \code{qcLog} row, although \code{qcFilters()} records
-#' the filter's \code{maxStrandBias}; \code{\link{flagStrandBiasSCI}}
-#' stops for want of those assays and of \code{fwdTotalCount} and
-#' \code{revTotalCount}. Assays added with \code{assay(x, "fwdAltCount")
-#' <-} and so on before \code{flagISNV()} are used.
+#' \strong{Strand counts.} Per-strand counts are imported only with
+#' \code{strandCounts = TRUE}. They are taken from the first of these
+#' that the file carries: FORMAT \code{ALT_RV} and \code{REF_RV} with
+#' \code{ALT_DP} and \code{REF_DP} (an iVar-style VCF; not read with
+#' \code{caller = "lofreq"}, whose layout has no FORMAT fields); INFO
+#' \code{DP4} (LoFreq); INFO \code{SAF}, \code{SAR}, \code{SRF} and
+#' \code{SRR} (Freebayes). They fill the assays \code{fwdAltCount} and
+#' \code{revAltCount}, the reads with the alternative allele on each
+#' strand, and \code{fwdTotalCount} and \code{revTotalCount}, the reads
+#' on each strand with the reference allele or this alternative allele;
+#' reads with any other allele are not in these totals. \code{DP4} gives
+#' one set of counts for the record, so the alleles of a record with
+#' several alternative alleles get \code{NA}. A warning is given when
+#' no file carries any of these fields, and no strand assay is then
+#' added. \code{as(vcf, "WithinHostExperiment")} does not import strand
+#' counts.
 #'
-#' Insertions and deletions are imported as rows of width 1 at their
-#' \code{POS}, with \code{ref} and \code{alt} as the VCF writes them
-#' (\code{CTA} and \code{C} for a deletion of two bases), and nothing
-#' tells them apart from substitutions: they pass \code{flagISNV()} like
-#' any other call and enter the diversity statistics. An iVar TSV read by
-#' \code{readWithinHostTable()} writes the same deletion in its own
-#' notation, so the two routes do not match it by allele. To keep
-#' substitutions only, subset to rows whose \code{ref} and \code{alt}
-#' are one base each:
+#' The default is \code{FALSE} because the strand-bias step of
+#' \code{flagISNV()} runs whenever the assays \code{fwdAltCount} and
+#' \code{revAltCount} are present, and flags a call whose alternative
+#' reads differ between the strands by more than \code{maxStrandBias}
+#' fold, 10 by default. Without the assays the step is skipped and leaves
+#' no \code{qcLog} row, although \code{qcFilters()} records the filter's
+#' \code{maxStrandBias}, and \code{\link{flagStrandBiasSCI}} stops for
+#' want of the four assays. Assays added by hand, with
+#' \code{assay(x, "fwdAltCount") <-} and so on, are used in the same way.
+#'
+#' \strong{Variant type.} The column \code{variantType} of
+#' \code{rowRanges()} names what each row is, judged from its two alleles
+#' alone: \code{"SNV"}, one base for one base; \code{"MNV"}, several
+#' bases for as many; \code{"insertion"} and \code{"deletion"}, where one
+#' allele is the other with bases added after it; \code{"complex"}, any
+#' other pair of base strings; and \code{"other"}, an allele that is not
+#' a base string, such as \code{*} or \code{<DEL>}. The alleles are not
+#' normalised or left-aligned first. The column is a label and changes no
+#' result: insertions and deletions are still imported as rows of width 1
+#' at their \code{POS}, with \code{ref} and \code{alt} as the VCF writes
+#' them (\code{CTA} and \code{C} for a deletion of two bases), pass
+#' \code{flagISNV()} like any other call and enter the diversity
+#' statistics. An iVar TSV read by \code{readWithinHostTable()} writes
+#' the same deletion in its own notation, so the two routes give it the
+#' same type but do not match it by allele. To keep substitutions of one
+#' base only:
 #' \preformatted{
 #' rr <- SummarizedExperiment::rowRanges(whe)
-#' whe <- whe[nchar(rr$ref) == 1L & nchar(rr$alt) == 1L, ]
+#' whe <- whe[rr$variantType == "SNV", ]
 #' }
 #'
 #' When technical replicates are not available, Roder et al. (2023,
 #' \emph{mBio} 14:e01046-23) recommend using a combination of
 #' multiple variant callers with stringent cutoffs to reduce false
-#' positives. To implement multi-caller consensus, import VCFs from
-#' each caller separately and intersect the resulting objects using
-#' standard \code{GRanges} overlap operations.
+#' positives. For such a consensus, import the files of each caller
+#' into an object of its own and pass the objects, in a named list, to
+#' \code{\link{consensusISNV}}. It keeps, sample by sample, the sites
+#' that enough callers report with the same alternative allele at
+#' frequencies that agree, and returns their mean frequency. Every call
+#' counts, whatever its \code{qcPass} or \code{callerPass}, and read
+#' counts, depths, \code{callerPass} and the QC history are not carried
+#' over.
 #'
 #' @export
 #' @examples
@@ -169,8 +220,20 @@ NULL
 #' ## Only the records the caller passed (FILTER is PASS or ".")
 #' keep <- VariantAnnotation::filt(v) %in% c("PASS", ".")
 #' as(v[keep, ], "WithinHostExperiment")
+#'
+#' ## What the import keeps of the caller's verdict and of the alleles
+#' table(SummarizedExperiment::assay(whe, "callerPass"), useNA = "ifany")
+#' table(SummarizedExperiment::rowRanges(whe)$variantType)
+#'
+#' ## A LoFreq file with its strand counts (INFO DP4)
+#' lofreq <- system.file("extdata", "test_donor_lofreq.vcf",
+#'     package = "WithinHostExperiment")
+#' whe_s <- readWithinHost(lofreq,
+#'     colData = S4Vectors::DataFrame(sample_id = "donor"),
+#'     caller = "lofreq", strandCounts = TRUE)
+#' SummarizedExperiment::assayNames(whe_s)
 readWithinHost <- function(vcfFiles, colData, caller = "auto",
-                           genome = NULL) {
+                           genome = NULL, strandCounts = FALSE) {
     ## ---- Validate inputs ----
     if (!is.character(vcfFiles) || length(vcfFiles) < 1L)
         stop("'vcfFiles' must be a non-empty character vector.")
@@ -201,6 +264,7 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
              call. = FALSE)
     if (!is.null(genome) && !is(genome, "DNAStringSet"))
         stop("'genome' must be a DNAStringSet or NULL.")
+    .checkStrandCountsArg(strandCounts)
 
     valid_callers <- c("ivar", "lofreq", "freebayes", "auto", "generic")
     caller <- match.arg(caller, valid_callers)
@@ -223,9 +287,14 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
     }
 
     parsed <- lapply(seq_along(vcfs), function(i) {
-        .checkPerAlleleNumbers(vcfs[[i]], basename(vcfFiles[i]))
-        .parseVcfObject(vcfs[[i]], caller)[[1L]]
+        .checkPerAlleleNumbers(vcfs[[i]], basename(vcfFiles[i]),
+                               strand = strandCounts)
+        .parseVcfObject(vcfs[[i]], caller, strand = strandCounts)[[1L]]
     })
+    if (strandCounts)
+        parsed <- .dropEmptyStrandCounts(parsed, paste(
+            "FORMAT ALT_RV and REF_RV, INFO DP4, or INFO SAF, SAR, SRF",
+            "and SRR"))
     lens <- .combineSeqlengths(lapply(vcfs, seqlengths))
     whe <- .mergeToWHE(parsed, colData, callerName = caller,
                        seqlengths = lens)
@@ -300,6 +369,11 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
 
 .PER_ALLELE_INFO <- "AF"
 .PER_ALLELE_FORMAT <- c("AO", "AF", "ALT_DP", "ALT_FREQ", "ALT_QUAL")
+## read as well when strand counts are imported
+.PER_ALLELE_STRAND_INFO <- c("SAF", "SAR")
+.PER_ALLELE_STRAND_FORMAT <- "ALT_RV"
+.STRAND_ASSAYS <- c("fwdAltCount", "revAltCount",
+                    "fwdTotalCount", "revTotalCount")
 
 ## Only a per-allele field declared Number=A is read correctly. A
 ## Number=R field holds the reference allele's value first, and that is
@@ -308,14 +382,17 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
 ## biallelic record but would give every allele of a multi-allelic record
 ## the first allele's value. Stop instead.
 #' @keywords internal
-.checkPerAlleleNumbers <- function(vcf, label = "the VCF") {
+.checkPerAlleleNumbers <- function(vcf, label = "the VCF",
+                                   strand = FALSE) {
     hdr <- header(vcf)
     num <- function(d, ids) {
         ids <- intersect(ids, rownames(d))
         stats::setNames(as.character(d[ids, "Number"]), ids)
     }
-    declared <- c(num(info(hdr), .PER_ALLELE_INFO),
-                  num(geno(hdr), .PER_ALLELE_FORMAT))
+    info_ids <- c(.PER_ALLELE_INFO, if (strand) .PER_ALLELE_STRAND_INFO)
+    geno_ids <- c(.PER_ALLELE_FORMAT,
+                  if (strand) .PER_ALLELE_STRAND_FORMAT)
+    declared <- c(num(info(hdr), info_ids), num(geno(hdr), geno_ids))
     with_ref <- names(declared)[declared == "R"]
     if (length(with_ref))
         stop(label, " declares ", paste(with_ref, collapse = ", "),
@@ -371,18 +448,122 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
     out
 }
 
+## 'strandCounts' is TRUE or FALSE
+.checkStrandCountsArg <- function(strandCounts) {
+    if (!isTRUE(strandCounts) && !isFALSE(strandCounts))
+        stop("'strandCounts' must be TRUE or FALSE.", call. = FALSE)
+    invisible(TRUE)
+}
+
+## The caller's verdict from FILTER text: TRUE for PASS, NA where no
+## filter was applied ("." or nothing), FALSE for a failed filter.
+#' @keywords internal
+.callerPassFromFilter <- function(txt) {
+    txt <- as.character(txt)
+    out <- txt == "PASS"
+    out[is.na(txt) | txt %in% c(".", "")] <- NA
+    out
+}
+
+## What a row is, from its two alleles alone. A VCF pads an insertion or
+## deletion with the base before it; an iVar table writes +TTG and -T.
+#' @keywords internal
+.variantType <- function(ref, alt) {
+    ref <- toupper(as.character(ref))
+    alt <- toupper(as.character(alt))
+    known <- !is.na(ref) & !is.na(alt)
+    bases <- "^[ACGTUNRYSWKMBDHV]+$"
+    plain <- known & grepl(bases, ref) & grepl(bases, alt)
+    n_ref <- nchar(ref)
+    n_alt <- nchar(alt)
+    out <- rep(NA_character_, length(ref))
+    out[known] <- "other"
+    out[plain] <- "complex"
+    out[plain & n_ref == 1L & n_alt == 1L] <- "SNV"
+    out[plain & n_ref == n_alt & n_ref > 1L] <- "MNV"
+    out[plain & n_ref < n_alt & startsWith(alt, ref)] <- "insertion"
+    out[plain & n_ref > n_alt & startsWith(ref, alt)] <- "deletion"
+    out[known & grepl("^[+][ACGTUNRYSWKMBDHV]+$", alt)] <- "insertion"
+    out[known & grepl("^-[ACGTUNRYSWKMBDHV]+$", alt)] <- "deletion"
+    out
+}
+
+## The four strand assays of a site from the reads on the reverse strand
+## and the reads on both: forward is the difference. A site where the
+## reverse count exceeds the count on both strands gets NA.
+#' @keywords internal
+.strandFromReverse <- function(alt_dp, ref_dp, alt_rv, ref_rv) {
+    out <- list(fwdAltCount = alt_dp - alt_rv, revAltCount = alt_rv,
+                fwdTotalCount = (alt_dp - alt_rv) + (ref_dp - ref_rv),
+                revTotalCount = alt_rv + ref_rv)
+    bad <- (!is.na(alt_dp - alt_rv) & alt_dp < alt_rv) |
+        (!is.na(ref_dp - ref_rv) & ref_dp < ref_rv)
+    lapply(out, function(v) {
+        v[bad] <- NA
+        as.integer(v)
+    })
+}
+
+## The four strand assays from INFO: DP4 (reference forward and reverse,
+## alternative forward and reverse; one set per record, so NA at
+## 'multi', the rows of a record with several alternative alleles), or
+## SAF, SAR, SRF and SRR. NULL when the VCF carries neither.
+#' @keywords internal
+.strandFromInfo <- function(e, n, multi) {
+    d <- info(e)
+    as_int <- function(v) as.integer(round(v))
+    if ("DP4" %in% colnames(d)) {
+        v <- as.list(d[["DP4"]])
+        m <- matrix(NA_integer_, nrow = n, ncol = 4L)
+        ok <- lengths(v) == 4L & !multi
+        if (any(ok))
+            m[ok, ] <- do.call(rbind, lapply(v[ok], as.integer))
+        return(list(fwdAltCount = m[, 3L], revAltCount = m[, 4L],
+                    fwdTotalCount = m[, 1L] + m[, 3L],
+                    revTotalCount = m[, 2L] + m[, 4L]))
+    }
+    if (all(c("SAF", "SAR", "SRF", "SRR") %in% colnames(d))) {
+        saf <- as_int(.infoValue(e, "SAF", n))
+        sar <- as_int(.infoValue(e, "SAR", n))
+        return(list(fwdAltCount = saf, revAltCount = sar,
+                    fwdTotalCount = saf + as_int(.infoValue(e, "SRF", n)),
+                    revTotalCount = sar + as_int(.infoValue(e, "SRR", n))))
+    }
+    NULL
+}
+
+## When strand counts were asked for and no file gave any, say so and
+## add no strand assay.
+#' @keywords internal
+.dropEmptyStrandCounts <- function(parsed, fields) {
+    has <- vapply(parsed, function(p) any(vapply(.STRAND_ASSAYS,
+        function(a) any(!is.na(p[[a]])), logical(1))), logical(1))
+    if (any(has)) return(parsed)
+    warning("'strandCounts' is TRUE, but no file carries strand counts (",
+            fields, "), so no strand assay was added.", call. = FALSE)
+    lapply(parsed, function(p) p[setdiff(names(p), .STRAND_ASSAYS)])
+}
+
 ## Per-sample site tables in the layout .mergeToWHE() takes: one element
 ## per sample, or one element for a VCF without FORMAT columns.
 #' @keywords internal
-.parseVcfObject <- function(vcf, caller) {
+.parseVcfObject <- function(vcf, caller, strand = FALSE) {
     e <- expand(vcf)
     n <- nrow(e)
     rr <- SummarizedExperiment::rowRanges(e)
+    fixed <- S4Vectors::mcols(rr)
+    filter_text <- if ("FILTER" %in% colnames(fixed))
+        as.character(fixed$FILTER) else rep(NA_character_, n)
     sites <- list(
         chrom = as.character(seqnames(rr)),
         pos   = as.integer(start(rr)),
         ref   = as.character(ref(e)),
-        alt   = as.character(alt(e)))
+        alt   = as.character(alt(e)),
+        callerPass = .callerPassFromFilter(filter_text))
+    ## the rows that come from a record with several alternative alleles
+    n_alt <- lengths(alt(vcf))
+    multi <- if (sum(n_alt) == n) rep(n_alt > 1L, n_alt) else logical(n)
+    info_strand <- if (strand) .strandFromInfo(e, n, multi)
     as_int <- function(v) as.integer(round(v))
     info_dp <- as_int(.infoValue(e, "DP", n))
     info_only <- function() {
@@ -394,10 +575,18 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
     }
     n_samples <- length(samples(header(vcf)))
     if (caller == "lofreq" || n_samples == 0L)
-        return(list(c(sites, info_only())))
+        return(list(c(sites, info_only(), info_strand)))
 
     lapply(seq_len(n_samples), function(j) {
         fmt <- function(field) .genoValue(e, field, j, n)
+        format_strand <- function() {
+            if (!strand) return(NULL)
+            if (!all(c("ALT_RV", "REF_RV") %in% names(geno(e))))
+                return(info_strand)
+            .strandFromReverse(as_int(first_of(c("ALT_DP", "AO"))),
+                               as_int(first_of(c("REF_DP", "RO"))),
+                               as_int(fmt("ALT_RV")), as_int(fmt("REF_RV")))
+        }
         first_of <- function(fields) {
             for (f in fields) {
                 v <- fmt(f)
@@ -430,7 +619,7 @@ readWithinHost <- function(vcfFiles, colData, caller = "auto",
             list(altFreq = first_of(c("ALT_FREQ", "AF")),
                  totalDepth = total, refCount = ref_dp, altCount = alt_dp)
         }
-        c(sites, vals)
+        c(sites, vals, format_strand())
     })
 }
 
@@ -492,17 +681,32 @@ setAs("VCF", "WithinHostExperiment", function(from) {
                    stringsAsFactors = FALSE)
     })))
 
+    ## What some readers keep besides: the caller's own verdict, and the
+    ## reads on each strand. An assay is added when a sample carries it,
+    ## whether or not it has a record.
+    blank <- .optionalAssays()
+    carried <- vapply(names(blank), function(nm) any(vapply(parsed_list,
+        function(p) !is.null(p[[nm]]), logical(1))), logical(1))
+
     if (nrow(all_positions) == 0L) {
-        ## No variants found - return empty WHE
+        ## No variants found - return empty WHE, with the assays and the
+        ## rowRanges columns that an import with records has, of the
+        ## same types and in the same order
         gr <- GRanges()
-        empty_num <- matrix(nrow = 0, ncol = n_samples,
+        S4Vectors::mcols(gr)$ref <- character(0)
+        S4Vectors::mcols(gr)$alt <- character(0)
+        S4Vectors::mcols(gr)$variantType <- character(0)
+        empty_num <- matrix(numeric(0), nrow = 0, ncol = n_samples,
                             dimnames = list(NULL, sample_ids))
         empty_int <- matrix(integer(0), nrow = 0, ncol = n_samples,
                             dimnames = list(NULL, sample_ids))
+        empty_extra <- lapply(blank[carried], function(na) matrix(na,
+            nrow = 0L, ncol = n_samples, dimnames = list(NULL, sample_ids)))
         return(.makeWHE(
             rowRanges = gr,
-            assays = list(altFreq = empty_num, totalDepth = empty_int,
-                          refCount = empty_int, altCount = empty_int),
+            assays = c(list(altFreq = empty_num, totalDepth = empty_int,
+                            refCount = empty_int, altCount = empty_int),
+                       empty_extra),
             colData = colData, callerName = callerName, metadata = metadata
         ))
     }
@@ -523,6 +727,8 @@ setAs("VCF", "WithinHostExperiment", function(from) {
     )
     S4Vectors::mcols(gr)$ref <- all_positions$ref
     S4Vectors::mcols(gr)$alt <- all_positions$alt
+    S4Vectors::mcols(gr)$variantType <- .variantType(all_positions$ref,
+                                                     all_positions$alt)
     if (length(seqlengths)) {
         ## every sequence a header records, with a call or without one:
         ## the genome length that per-site statistics divide by sums over
@@ -544,6 +750,10 @@ setAs("VCF", "WithinHostExperiment", function(from) {
     alt_mat   <- matrix(NA_integer_, nrow = n_sites, ncol = n_samples,
                         dimnames = list(NULL, sample_ids))
 
+    extra <- lapply(blank[carried], function(na) matrix(na,
+        nrow = n_sites, ncol = n_samples,
+        dimnames = list(NULL, sample_ids)))
+
     master_key <- paste(all_positions$chrom, all_positions$pos,
                         all_positions$ref, all_positions$alt, sep = ":")
 
@@ -557,15 +767,17 @@ setAs("VCF", "WithinHostExperiment", function(from) {
         depth_mat[idx[valid], i] <- p$totalDepth[valid]
         ref_mat[idx[valid], i]   <- p$refCount[valid]
         alt_mat[idx[valid], i]   <- p$altCount[valid]
+        for (nm in intersect(names(extra), names(p)))
+            extra[[nm]][idx[valid], i] <- p[[nm]][valid]
     }
 
     ## 4. Construct WHE
     .makeWHE(
         rowRanges = gr,
-        assays = list(altFreq    = freq_mat,
-                      totalDepth = depth_mat,
-                      refCount   = ref_mat,
-                      altCount   = alt_mat),
+        assays = c(list(altFreq    = freq_mat,
+                        totalDepth = depth_mat,
+                        refCount   = ref_mat,
+                        altCount   = alt_mat), extra),
         colData    = colData,
         callerName = callerName,
         metadata   = metadata

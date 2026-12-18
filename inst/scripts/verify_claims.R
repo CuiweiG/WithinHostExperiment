@@ -71,7 +71,7 @@ cat("  Nb MLE:", nb$Nb, "\n")
 cat("  95% CI: [", nb$ci[1], ",", nb$ci[2], "]\n")
 
 cat("\n=== 8. ViralBottleneck bridge ===\n")
-vb <- asViralBottleneckInput(wpair, pairId="p1")
+vb <- donorVariantFrequencies(wpair, pairId="p1")
 cat("  Columns:", paste(names(vb), collapse=", "), "\n")
 cat("  Rows:", nrow(vb), "  All donor >= 0.03:", all(vb$donor_freq >= 0.03), "\n")
 

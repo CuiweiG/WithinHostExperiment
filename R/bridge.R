@@ -123,21 +123,26 @@ exportPairFrequencies <- function(whe, pairId = NULL,
 ## TRUE where a frequency is known and above 0
 .carries <- function(freq) !is.na(freq) & freq > 0
 
-#' Export data for ViralBottleneck package
+#' Frequencies of a donor's variants in the donor and the recipient
 #'
-#' Converts a \code{\link{WithinHostExperiment}} to the input format
-#' expected by the \pkg{ViralBottleneck} package.
+#' Returns, for one transmission pair, a table of the donor's variants
+#' with the frequency of each in the donor and in the recipient: the
+#' table that \code{\link{quickBottleneck}} and
+#' \code{\link{exactBottleneck}} estimate from. Its earlier name,
+#' \code{asViralBottleneckInput()}, is deprecated, since the table is not
+#' the input that the \pkg{ViralBottleneck} package reads.
 #'
 #' @param whe A \code{\link{WithinHostExperiment}}.
 #' @param pairId Character (optional). Specific pair.
 #' @param threshold Numeric. Variant calling threshold (default: 0.03).
 #' @param usePassedOnly Logical (default: TRUE).
 #'
-#' @return A \code{data.frame} with columns: pos, donor_freq,
-#'   recipient_freq -- a simplified format for beta-binomial MLE.
-#'   For the full ViralBottleneck input format (per-base read
-#'   counts), prepare data externally using the read count
-#'   assays (\code{altCount}, \code{refCount}).
+#' @return A \code{data.frame} with one row for each donor variant and
+#'   the columns \code{pos}, \code{donor_freq} and \code{recipient_freq}.
+#'   It holds frequencies only: no read counts, depths, alleles or
+#'   sequence names. \code{\link{exportPairFrequencies}} gives the
+#'   sequence name and alleles of every site of the pair, and the read
+#'   counts are in the assays \code{altCount} and \code{refCount}.
 #'
 #' @details
 #' One row is written for each donor variant at or above
@@ -155,12 +160,18 @@ exportPairFrequencies <- function(whe, pairId = NULL,
 #' whatever its frequency.) \code{\link{quickBottleneck}} and
 #' \code{\link{exactBottleneck}} use the same donor variants.
 #'
-#' For comprehensive bottleneck analysis with multiple methods
+#' The table suits an estimator that works from the two frequencies of
+#' each donor variant. For bottleneck estimation by several methods
 #' (presence-absence, KL divergence, binomial, beta-binomial
 #' approximate/exact, and Wright-Fisher), use the
 #' \pkg{ViralBottleneck} package (Zheng et al. 2025,
-#' \emph{Virus Evolution} 11:veaf071). This function prepares
-#' a simplified input suitable for the beta-binomial methods.
+#' \emph{Virus Evolution} 11:veaf071). This function does not write that
+#' package's input, which holds read counts for each base; prepare it
+#' outside this package from the read count assays.
+#'
+#' @seealso \code{\link{exportPairFrequencies}} for every site of a
+#'   pair, \code{\link{quickBottleneck}} and
+#'   \code{\link{exactBottleneck}} for the estimates.
 #'
 #' @export
 #' @examples
@@ -174,14 +185,53 @@ exportPairFrequencies <- function(whe, pairId = NULL,
 #'         role = c("donor", "recipient"),
 #'         pair_id = c("p1", "p1")),
 #'     caller = "ivar")
-#' asViralBottleneckInput(whe, pairId = "p1")
-asViralBottleneckInput <- function(whe, pairId = NULL, threshold = 0.03,
-                                   usePassedOnly = TRUE) {
+#' donorVariantFrequencies(whe, pairId = "p1")
+donorVariantFrequencies <- function(whe, pairId = NULL, threshold = 0.03,
+                                    usePassedOnly = TRUE) {
     .bottleneckInput(whe, pairId, threshold, usePassedOnly)$table
 }
 
+#' Deprecated functions of WithinHostExperiment
+#'
+#' \code{asViralBottleneckInput()} is deprecated and will be removed in a
+#' later release. Use \code{\link{donorVariantFrequencies}}, which takes
+#' the same arguments and returns the same table. The old name promised
+#' the input of the \pkg{ViralBottleneck} package, which the table of
+#' frequencies is not.
+#'
+#' @param whe,pairId,threshold,usePassedOnly As for
+#'   \code{\link{donorVariantFrequencies}}.
+#'
+#' @return What \code{\link{donorVariantFrequencies}} returns for the
+#'   same arguments, with a deprecation warning.
+#'
+#' @name WithinHostExperiment-deprecated
+#' @aliases asViralBottleneckInput
+#' @keywords internal
+#' @export
+#' @examples
+#' vcf1 <- system.file("extdata", "test_donor.vcf",
+#'     package = "WithinHostExperiment")
+#' vcf2 <- system.file("extdata", "test_recipient.vcf",
+#'     package = "WithinHostExperiment")
+#' whe <- readWithinHost(c(vcf1, vcf2),
+#'     colData = S4Vectors::DataFrame(
+#'         sample_id = c("donor", "recipient"),
+#'         role = c("donor", "recipient"),
+#'         pair_id = c("p1", "p1")),
+#'     caller = "ivar")
+#' old <- suppressWarnings(asViralBottleneckInput(whe, pairId = "p1"))
+#' identical(old, donorVariantFrequencies(whe, pairId = "p1"))
+asViralBottleneckInput <- function(whe, pairId = NULL, threshold = 0.03,
+                                   usePassedOnly = TRUE) {
+    .Deprecated("donorVariantFrequencies",
+                package = "WithinHostExperiment")
+    donorVariantFrequencies(whe, pairId = pairId, threshold = threshold,
+                            usePassedOnly = usePassedOnly)
+}
+
 ## The donor variants a bottleneck estimate uses: the table of
-## asViralBottleneckInput(), the lines of .pairTable() it comes from,
+## donorVariantFrequencies(), the lines of .pairTable() it comes from,
 ## and the number of sites left out because QC removed the recipient's
 ## call there
 .bottleneckInput <- function(whe, pairId, threshold,

@@ -1,10 +1,191 @@
 # WithinHostExperiment 1.1.4
 
+## Corrections
+
+* `quickBottleneck()` scores a donor variant that the recipient carries
+  at a frequency from `threshold` to `1 - threshold` by the likelihood
+  of Sobel Leonard et al. (2017) as published. To the beta densities,
+  summed over the number `k` of founding genomes that carry the
+  variant, it added the whole binomial probability of `k = Nb`, a
+  probability among densities, where the published term is 0: a
+  recipient founded only by genomes that carry the variant is fixed for
+  it. Estimates change for pairs in which the recipient carries a donor
+  variant at such a frequency. `Nb = 1` now has likelihood 0 for such a
+  pair, so an estimate of 1 becomes 2 or more and no interval starts at
+  1. This has a cost: the method scores the recorded recipient
+  frequency with no term for sequencing error, so one false recipient
+  call at such a frequency rules out `Nb = 1` as surely as a genuine
+  one. In 200 pairs simulated with a single founder and 40 donor
+  variants, the estimate was 1 with an interval of 1 to 1 in all; with
+  one lost variant recorded at 0.05, or one fixed variant recorded at
+  0.94, it was 2 with an interval of 2 to 2 in all, where it used to
+  stay at 1. The help page says so and points to
+  `exactBottleneck(method = "exact_bb")`, whose terms for `k = 0` and
+  `k = Nb` allow for misread bases. Small estimates rise, the more so
+  the higher the donor frequencies. In 80 pairs simulated from the
+  model with a true `Nb` of 2, the estimate was 1 in 69 and its
+  interval held 2 in 35; it is now 2 in 71 and 3 or 4 in the others,
+  and the interval holds 2 in 78. For
+  a true `Nb` of 10 and 40 donor variants, no estimate in 20 pairs
+  moved with donor frequencies from 0.03 to 0.5, and 18 of 20 rose by 1
+  with donor frequencies up to 0.97; in 200 simulated pairs this change
+  lowered none. An estimate can fall, though, where a donor variant of
+  high frequency is found in the recipient at a much lower one: the
+  added probability, the donor frequency to the power `Nb`, then
+  outweighed the densities at large `Nb`. Four shared variants with
+  donor frequencies 0.95, 0.59, 0.12 and 0.49 and recipient frequencies
+  0.16, 0.44, 0.09 and 0.49 gave 22 with an interval from 5 to 71, and
+  now give 4 with an interval from 2 to 7. The pair in the package's
+  example files gives 4 with an interval from 2 to 8, where it gave 3
+  with an interval from 1 to 7. With `maxNb = 1`, a pair with such a
+  variant stops with the error for a log-likelihood that is finite at
+  no `Nb` of the grid, where it returned 1, and the error message names
+  this case. `exactBottleneck()` raises the same error, for each of its
+  methods, and so its text changes too; the case it now names can
+  arise there only with `method = "wright_fisher"`.
+* `quickBottleneck()` scores a donor variant whose recipient frequency
+  is above `1 - threshold` by the probability of a recipient frequency
+  above `1 - threshold`. This is the published term for a variant below
+  `threshold`, applied to the other allele of the site, which the
+  recipient's caller would not have called. Such a variant was scored
+  by the beta densities at its recorded frequency plus the probability
+  of `k = Nb`, so that recipient frequencies of 0.99 and of 1 were
+  scored differently, and the likelihood of a site depended on which of
+  its alleles was taken as the variant. The published method has no
+  such term: it uses the beta density at every called frequency, and
+  the point mass of `k = Nb` has no density at a recipient frequency
+  of 1. The help page says that this case goes beyond it. A
+  recipient call above `maxFreq` is removed by `flagISNV()` and its
+  site is left out, so such a frequency reaches the function only from
+  an object without that filter or with `maxFreq` above
+  `1 - threshold`. Estimates then change for the larger bottlenecks, in
+  either direction. By this change alone, in simulated pairs with 40
+  donor variants at frequencies up to 0.97, none of 20 moved for a true
+  `Nb` of 5 or less, 7 of 20 moved by 1 for a true `Nb` of 10, and 17
+  of 20 moved by between -3 and +10 for a true `Nb` of 30.
+* `quickBottleneck()` and `exactBottleneck(method = "exact_bb")` use
+  the shapes `k` and `Nb - k` of the published beta and beta-binomial
+  distributions. Both added 0.001 to each shape, to no numerical
+  purpose, since the shapes are at least 1 in the terms it was added
+  to. This moved the log-likelihood of one donor variant by up to
+  0.0023 in `quickBottleneck()` at the default `threshold` of 0.03,
+  and by more at a lower one (up to 0.0056 at a `threshold` of 0.001);
+  at a recipient depth of 20,000, it moved it by up to 0.0085 in
+  `exact_bb`. The likelihood of `exact_bb` is otherwise unchanged: in
+  600 simulated pairs its estimate moved in one, by 1, and an end of
+  its interval in two, by 1.
+* `quickBottleneck()` warns when its estimate equals `maxNb`, as
+  `exactBottleneck()` does: the grid then censors the estimate, and a
+  larger `maxNb` is needed. It used to return such an estimate without
+  comment. There is still no warning when only the upper end of the
+  interval reaches `maxNb`.
+* The sum of likelihood terms on the log scale, used by
+  `quickBottleneck()`, `exactBottleneck()` and the sampling model of
+  replicate concordance, no longer drops a term that is not a number,
+  and both bottleneck functions stop with an error if the
+  log-likelihood is not a number at some `Nb`, where the largest of
+  the others was taken. No input is known to reach this; it guards
+  against a silent wrong answer.
+* An import that finds no record returns the assays and `rowRanges()`
+  columns of an import with records, with no row: `altFreq` is a
+  numeric matrix, where it was a logical one, and the columns `ref` and
+  `alt` are there, where there were none. It still records no sequence
+  length from the `##contig` lines of a VCF.
+
+## New features
+
+* The import keeps the caller's own verdict on each call, and drops
+  nothing on it. `readWithinHost()` and the coercion of a VCF object
+  read the `FILTER` column of a VCF, and
+  `readWithinHostTable(format = "ivar")` the `PASS` column of an iVar
+  table, into a logical assay `callerPass`: `TRUE` for a call the
+  caller passed, `FALSE` for one it rejected, and `NA` where a VCF
+  gives `.` (no filter applied) or the sample has no call. `PASS` in a
+  VCF is matched exactly, in capitals, as the VCF specification writes
+  it. The names of the failed filters are not kept. The assay is a
+  flag: a rejected call is still imported, passes `flagISNV()` on the
+  same thresholds as before and enters every statistic as before. The
+  assay takes 4 bytes for a site in a sample, and an iVar table without
+  a `PASS` column adds none. An import that finds no record has the
+  assay too, with no row, when its files carry a verdict: a VCF does,
+  and an iVar table that has the `PASS` column. Such an import always
+  has the `variantType` column below.
+* New `flagCallerRejected()` is the step that acts on the verdict, for
+  those who want it: it sets `qcPass` to `FALSE` where `callerPass` is
+  `FALSE`, removes no row, and records the step in `qcLog`.
+  `detectCrossContamination()` then no longer takes a rejected call
+  above `maxFreq` for a source.
+* `rowRanges()` of an imported object has a column `variantType`:
+  `"SNV"`, `"MNV"`, `"insertion"`, `"deletion"`, `"complex"` or
+  `"other"`, judged from the two alleles as the file writes them,
+  without normalising them. It reads both the VCF notation and iVar's
+  `+TTG` and `-T`. It is a label: insertions and deletions are still
+  rows of width 1 that enter the diversity statistics, and keeping
+  substitutions only is still a subset the user makes, now
+  `whe[rowRanges(whe)$variantType == "SNV", ]`.
+* `readWithinHost()` and `readWithinHostTable()` have a new argument
+  `strandCounts`. With `TRUE` they import per-strand read counts into
+  the assays `fwdAltCount`, `revAltCount`, `fwdTotalCount` and
+  `revTotalCount`: from `DP4` of a LoFreq VCF, from `SAF`, `SAR`, `SRF`
+  and `SRR` of a Freebayes VCF, and from `ALT_RV` and `REF_RV` of an
+  iVar table or iVar-style VCF. The totals count the reads with the
+  reference allele or that alternative allele. `DP4` of a record with
+  several alternative alleles gives `NA`. A warning is given when no
+  file carries strand counts. The default is `FALSE`, which imports
+  none, as before: with these assays present the strand-bias step of
+  `flagISNV()` runs, so importing them can change which calls pass.
+* `as(x, "data.frame")` keeps a logical assay logical; it used to turn
+  every assay but `qcPass` into numbers.
+* `combineRows()` and `combineCols()` combine objects of which only
+  some have `callerPass` or the strand counts: the assay is kept, with
+  `NA` in the cells of an object without it. A VCF import thus combines
+  with a table import that has no `PASS` column, and a default import
+  with a `strandCounts = TRUE` one, in either order. Where only some
+  objects have the `variantType` column, the rows of the others get
+  their type from `ref` and `alt`. Any other assay is still kept only
+  when the first object has it. An object that lacks such an assay of
+  the first object stops both functions with an error naming the assay
+  and the object, where `SummarizedExperiment` reported an invalid
+  subscript.
+* `rbind()` and `cbind()` have methods for the class. Those inherited
+  from `SummarizedExperiment` need the same assays in every object, and
+  would stop for a VCF import with a table import that has no `PASS`
+  column. The new methods first give each object the `callerPass` and
+  strand count assays that any of them has, as `NA`, and the
+  `variantType` column from its `ref` and `alt` where another object
+  has it, and then call the inherited ones. As before, these reorder
+  nothing and keep the QC log and filters of the first object only,
+  where `combineRows()` and `combineCols()` match the samples or sites
+  and merge the QC history. With the methods the package exports the
+  `rbind()` and `cbind()` generics of `BiocGenerics`, so that attaching
+  it alone is enough to call them; the base R functions, which were
+  found before, stop on these objects. The generics pass an object
+  without a method of its own to the base R functions.
+
+## Deprecated
+
+* `asViralBottleneckInput()` is renamed `donorVariantFrequencies()`,
+  which says what it returns: the frequencies of a donor's variants in
+  the donor and the recipient, the table the bottleneck functions
+  estimate from. It is not the input of the ViralBottleneck package,
+  and the help page now says so. The old name still works, with a
+  deprecation warning, and returns the same table.
+
 ## Documentation
 
 * The vignette says so when MSA2dist is not installed. The chunk that
   passes consensus sequences to it used to print nothing in that case,
   while the text after it quotes the `Ka/Ks` table.
+* The help page of `readWithinHost()` points to `consensusISNV()` for a
+  consensus of several callers; it advised intersecting the objects by
+  hand. The help page of `detectCrossContamination()` says that a call
+  `flagCallerRejected()` has flagged is not used as a source, and the
+  package help page lists that function. The help page of the coercions
+  says that a `VRanges` carries neither `callerPass` nor the strand
+  counts.
+* The help page of `quickBottleneck()` gives the three terms of its
+  likelihood, by the recipient frequency of the donor variant, and says
+  which of them are those of the published method.
 
 ## Tests
 
@@ -13,6 +194,24 @@
   Splitting an object by rows or by columns and combining the parts
   with `combineRows()` or `combineCols()` gives the object back, and an
   object is unchanged by `saveRDS()` and `readRDS()`.
+* The likelihood of `quickBottleneck()` is compared with the published
+  one written out separately, over a grid of donor and recipient
+  frequencies, bottleneck sizes and thresholds, and with the closed
+  forms for one, two and three founders. Its three terms are checked to
+  add up to 1 over the recipient frequency, and the function to recover
+  the bottleneck size of pairs simulated from its model. The
+  beta-binomial terms of `exact_bb` are compared with a separate
+  calculation in the same way. The simulation test puts the random
+  number generator back as it found it after its seeded draws, and
+  checks that the interval holds the true size, not its exact ends.
+* The kept verdict, variant type and strand counts are checked on small
+  LoFreq, Freebayes and iVar files written by the tests, together with
+  the default import giving the assays, the `flagISNV()` result and the
+  diversity it gave before. Imports with and without a verdict or
+  strand counts and an object without the new assays are combined in
+  both orders by `combineRows()`, `combineCols()`, `rbind()` and
+  `cbind()`, and an import with no record by `combineRows()` and
+  `rbind()`.
 
 # WithinHostExperiment 1.1.3
 

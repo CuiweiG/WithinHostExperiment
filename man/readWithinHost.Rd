@@ -4,7 +4,13 @@
 \alias{readWithinHost}
 \title{Import iSNV data from VCF files}
 \usage{
-readWithinHost(vcfFiles, colData, caller = "auto", genome = NULL)
+readWithinHost(
+  vcfFiles,
+  colData,
+  caller = "auto",
+  genome = NULL,
+  strandCounts = FALSE
+)
 }
 \arguments{
 \item{vcfFiles}{Character vector. Paths to VCF files (one per sample).}
@@ -24,9 +30,20 @@ length of each sequence is recorded in
 \code{seqlengths(rowRanges())}, whether or not a call lies on it. It
 must name the sequences the calls lie on and be long enough to hold
 them; see Details.}
+
+\item{strandCounts}{Logical scalar (default \code{FALSE}). Whether to
+import the per-strand read counts the file carries, as four assays.
+With them the strand-bias step of \code{\link{flagISNV}} runs, so
+\code{TRUE} can change which calls pass; see Details.}
 }
 \value{
-A \code{\link{WithinHostExperiment}}.
+A \code{\link{WithinHostExperiment}}. Besides the frequency,
+  depth and count assays it holds the logical assay \code{callerPass},
+  the caller's own verdict from the \code{FILTER} column, and the
+  column \code{variantType} of \code{rowRanges()}; with
+  \code{strandCounts = TRUE} also the assays \code{fwdAltCount},
+  \code{revAltCount}, \code{fwdTotalCount} and \code{revTotalCount}
+  when a file carries strand counts.
 }
 \description{
 Reads one or more VCF files produced by variant callers (iVar
@@ -96,13 +113,25 @@ reference the calls were made against. A sequence the calls lie on
 that \code{genome} does not name is left without a length, with a
 warning.
 
-\strong{What is not read.} The \code{FILTER} column is not read, so a
-record the caller rejected (LoFreq's \code{sb_fdr} or
-\code{min_snvqual}, for instance) is imported as a call, and
-\code{\link{flagISNV}} judges it by its depth, frequency and read-count
-thresholds alone. To drop such records, read the file with
-\code{readVcf()}, keep those whose \code{FILTER} is \code{PASS} or
-\code{.}, write them to a file and import that:
+\strong{The caller's own filter.} The \code{FILTER} column is kept
+as the logical assay \code{callerPass}: \code{TRUE} where it reads
+\code{PASS}, \code{FALSE} where it names a filter the record failed
+(LoFreq's \code{sb_fdr} or \code{min_snvqual}, for instance), and
+\code{NA} where it reads \code{.}, which says that no filter was
+applied, and where the sample has no record. \code{PASS} is matched
+exactly, in capitals, as the VCF specification writes it: any other
+text, \code{pass} included, is taken as the name of a failed filter.
+The names of the failed filters are not kept. \code{FILTER} belongs
+to the record, so the alleles of a record with several alternative
+alleles get the same value, as do the samples of a multi-sample VCF
+object. The assay is a flag and changes no result: a record the
+caller rejected is still imported as a call, \code{\link{flagISNV}}
+judges it by its depth, frequency and read-count thresholds alone,
+and every statistic counts it. \code{\link{flagCallerRejected}} sets
+\code{qcPass} to \code{FALSE} for the rejected calls and records the
+step in \code{qcLog}. To drop such records instead, read the file
+with \code{readVcf()}, keep those whose \code{FILTER} is \code{PASS}
+or \code{.}, write them to a file and import that:
 \preformatted{
 vcf <- VariantAnnotation::readVcf(path)
 keep <- VariantAnnotation::filt(vcf) \%in\% c("PASS", ".")
@@ -116,36 +145,65 @@ also works, but the caller is then taken from the \code{##source}
 header line (the generic layout when it names none), the sample names
 from the VCF, and no \code{genome} can be given.
 
-Per-strand counts, such as LoFreq's \code{DP4} or Freebayes's
-\code{SAF} and \code{SAR}, are not imported. The strand-bias step of
-\code{flagISNV()} runs only when the assays \code{fwdAltCount} and
-\code{revAltCount} are present, so on an imported object it is skipped
-and leaves no \code{qcLog} row, although \code{qcFilters()} records
-the filter's \code{maxStrandBias}; \code{\link{flagStrandBiasSCI}}
-stops for want of those assays and of \code{fwdTotalCount} and
-\code{revTotalCount}. Assays added with \code{assay(x, "fwdAltCount")
-<-} and so on before \code{flagISNV()} are used.
+\strong{Strand counts.} Per-strand counts are imported only with
+\code{strandCounts = TRUE}. They are taken from the first of these
+that the file carries: FORMAT \code{ALT_RV} and \code{REF_RV} with
+\code{ALT_DP} and \code{REF_DP} (an iVar-style VCF; not read with
+\code{caller = "lofreq"}, whose layout has no FORMAT fields); INFO
+\code{DP4} (LoFreq); INFO \code{SAF}, \code{SAR}, \code{SRF} and
+\code{SRR} (Freebayes). They fill the assays \code{fwdAltCount} and
+\code{revAltCount}, the reads with the alternative allele on each
+strand, and \code{fwdTotalCount} and \code{revTotalCount}, the reads
+on each strand with the reference allele or this alternative allele;
+reads with any other allele are not in these totals. \code{DP4} gives
+one set of counts for the record, so the alleles of a record with
+several alternative alleles get \code{NA}. A warning is given when
+no file carries any of these fields, and no strand assay is then
+added. \code{as(vcf, "WithinHostExperiment")} does not import strand
+counts.
 
-Insertions and deletions are imported as rows of width 1 at their
-\code{POS}, with \code{ref} and \code{alt} as the VCF writes them
-(\code{CTA} and \code{C} for a deletion of two bases), and nothing
-tells them apart from substitutions: they pass \code{flagISNV()} like
-any other call and enter the diversity statistics. An iVar TSV read by
-\code{readWithinHostTable()} writes the same deletion in its own
-notation, so the two routes do not match it by allele. To keep
-substitutions only, subset to rows whose \code{ref} and \code{alt}
-are one base each:
+The default is \code{FALSE} because the strand-bias step of
+\code{flagISNV()} runs whenever the assays \code{fwdAltCount} and
+\code{revAltCount} are present, and flags a call whose alternative
+reads differ between the strands by more than \code{maxStrandBias}
+fold, 10 by default. Without the assays the step is skipped and leaves
+no \code{qcLog} row, although \code{qcFilters()} records the filter's
+\code{maxStrandBias}, and \code{\link{flagStrandBiasSCI}} stops for
+want of the four assays. Assays added by hand, with
+\code{assay(x, "fwdAltCount") <-} and so on, are used in the same way.
+
+\strong{Variant type.} The column \code{variantType} of
+\code{rowRanges()} names what each row is, judged from its two alleles
+alone: \code{"SNV"}, one base for one base; \code{"MNV"}, several
+bases for as many; \code{"insertion"} and \code{"deletion"}, where one
+allele is the other with bases added after it; \code{"complex"}, any
+other pair of base strings; and \code{"other"}, an allele that is not
+a base string, such as \code{*} or \code{<DEL>}. The alleles are not
+normalised or left-aligned first. The column is a label and changes no
+result: insertions and deletions are still imported as rows of width 1
+at their \code{POS}, with \code{ref} and \code{alt} as the VCF writes
+them (\code{CTA} and \code{C} for a deletion of two bases), pass
+\code{flagISNV()} like any other call and enter the diversity
+statistics. An iVar TSV read by \code{readWithinHostTable()} writes
+the same deletion in its own notation, so the two routes give it the
+same type but do not match it by allele. To keep substitutions of one
+base only:
 \preformatted{
 rr <- SummarizedExperiment::rowRanges(whe)
-whe <- whe[nchar(rr$ref) == 1L & nchar(rr$alt) == 1L, ]
+whe <- whe[rr$variantType == "SNV", ]
 }
 
 When technical replicates are not available, Roder et al. (2023,
 \emph{mBio} 14:e01046-23) recommend using a combination of
 multiple variant callers with stringent cutoffs to reduce false
-positives. To implement multi-caller consensus, import VCFs from
-each caller separately and intersect the resulting objects using
-standard \code{GRanges} overlap operations.
+positives. For such a consensus, import the files of each caller
+into an object of its own and pass the objects, in a named list, to
+\code{\link{consensusISNV}}. It keeps, sample by sample, the sites
+that enough callers report with the same alternative allele at
+frequencies that agree, and returns their mean frequency. Every call
+counts, whatever its \code{qcPass} or \code{callerPass}, and read
+counts, depths, \code{callerPass} and the QC history are not carried
+over.
 }
 \examples{
 vcf <- system.file("extdata", "test_donor.vcf",
@@ -162,4 +220,16 @@ as(v, "WithinHostExperiment")
 ## Only the records the caller passed (FILTER is PASS or ".")
 keep <- VariantAnnotation::filt(v) \%in\% c("PASS", ".")
 as(v[keep, ], "WithinHostExperiment")
+
+## What the import keeps of the caller's verdict and of the alleles
+table(SummarizedExperiment::assay(whe, "callerPass"), useNA = "ifany")
+table(SummarizedExperiment::rowRanges(whe)$variantType)
+
+## A LoFreq file with its strand counts (INFO DP4)
+lofreq <- system.file("extdata", "test_donor_lofreq.vcf",
+    package = "WithinHostExperiment")
+whe_s <- readWithinHost(lofreq,
+    colData = S4Vectors::DataFrame(sample_id = "donor"),
+    caller = "lofreq", strandCounts = TRUE)
+SummarizedExperiment::assayNames(whe_s)
 }

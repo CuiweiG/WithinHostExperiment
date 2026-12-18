@@ -26,9 +26,9 @@ test_that("exportPairFrequencies identifies shared variants", {
     expect_equal(sum(pf$shared), 5L)
 })
 
-test_that("asViralBottleneckInput returns data.frame", {
+test_that("donorVariantFrequencies returns data.frame", {
     whe <- .make_pair_whe()
-    vb  <- asViralBottleneckInput(whe, pairId = "p1")
+    vb  <- donorVariantFrequencies(whe, pairId = "p1")
     expect_true(is.data.frame(vb))
     expect_true(all(c("pos", "donor_freq", "recipient_freq") %in%
                         colnames(vb)))
@@ -198,7 +198,7 @@ test_that("a pair that carries no allele gives empty results (was: an error)", {
 test_that("a recorded 0 is never a removed recipient call, whatever the threshold (was: left out at threshold 0)", {
     ## the recipient lists site 200 at aaf 0, which minFreq fails
     whe <- flagISNV(.pair_from_tables(), ISNVFilter())
-    vb <- asViralBottleneckInput(whe, pairId = "p", threshold = 0)
+    vb <- donorVariantFrequencies(whe, pairId = "p", threshold = 0)
     expect_identical(vb$pos, c(100L, 200L, 300L))
     expect_identical(vb$recipient_freq, c(0.15, 0, 0))
 })
@@ -206,7 +206,7 @@ test_that("a recorded 0 is never a removed recipient call, whatever the threshol
 test_that("a donor's recorded 0 is never a donor variant, whatever the threshold (was: kept at threshold 0)", {
     ## the donor lists sites 400 and 500 at aaf 0; without flagISNV() no QC
     ## mask turns those 0s into NA first, so only the donor rule leaves them out
-    vb <- asViralBottleneckInput(.pair_from_tables(), pairId = "p",
+    vb <- donorVariantFrequencies(.pair_from_tables(), pairId = "p",
                                  threshold = 0)
     expect_identical(vb$pos, c(100L, 200L, 300L))
 })

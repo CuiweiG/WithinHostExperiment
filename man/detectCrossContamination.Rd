@@ -44,7 +44,9 @@ depth, alternative reads and strand balance that every filter in
 \code{qcFilters(whe)} asks for: a high frequency is the signature
 looked for, and the frequency ceiling is there for the iSNV
 analyses. Other QC steps do not record why a call failed, so a call
-above \code{maxFreq} that one of them also flagged is used too.}
+above \code{maxFreq} that one of them also flagged is used too. The
+exception is \code{\link{flagCallerRejected}}: once it has run, a
+call whose \code{callerPass} is \code{FALSE} is not used.}
 }
 \value{
 A \code{DataFrame} with columns:

@@ -379,7 +379,7 @@ the scripts that run the simulations are
   at without leaving the object. We have not compared them with reference
   implementations on the same data, and ViralBottleneck is the tool for
   bottleneck estimation. The pair
-  frequencies that `asViralBottleneckInput()` writes are not the table
+  frequencies that `donorVariantFrequencies()` writes are not the table
   of base counts that ViralBottleneck itself reads.
 - **Its neutrality statistics are descriptive.** Tajima's D
   on one or two calls per sample is a weak summary, as the caption of

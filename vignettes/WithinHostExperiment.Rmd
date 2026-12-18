@@ -430,7 +430,9 @@ knowing about before the slots are trusted. Subsetting with `[`, or through
 the object it was written on, so after a subset its `n_passed` can exceed the
 number of cells in hand. `combineRows()` and `combineCols()` go the other way
 and concatenate the logs and the filter lists of their arguments, so a combined
-object carries every step that any part of it went through, in order.
+object carries every step that any part of it went through, in order. They also
+keep the `callerPass` and per-strand count assays that an import can add, when
+any object has them, with `NA` for the objects without them.
 
 ```{r object-slots-subset}
 part <- example_qc[1:5, ]
@@ -569,6 +571,16 @@ reference has been recorded. If that line had returned `NA`, the per-site
 indices later in this vignette would stop with instructions rather than divide
 by a number nobody chose.
 
+The `assays` line lists `callerPass` beside the frequency, depth and count
+assays. It holds the caller's own verdict on each call, read from the `FILTER`
+column of the VCF (or the `PASS` column of an iVar table): `TRUE`, `FALSE`, or
+`NA` where the file gives none. It is a flag and nothing more. No record was
+dropped on it and no function in this vignette uses it; `flagCallerRejected()`
+is the step that sets the QC flag for rejected calls, for those who want it.
+The row ranges of an imported object likewise carry a `variantType` column that
+labels each row as an SNV, an insertion, a deletion and so on, without removing
+any.
+
 ## From a VCF already read into R
 
 Sometimes the file is already in memory, because it has been filtered, or
@@ -673,8 +685,9 @@ qcLog(whe_qc)
 ```
 
 Four steps were recorded, one per applicable threshold, with strand bias absent
-because this object has no per-strand count assays: no import function reads
-them, so the step runs only when they are added to the object by hand. The depth
+because this object has no per-strand count assays: the import functions read
+them only when called with `strandCounts = TRUE`, so the step runs only then, or
+when the assays are added to the object by hand. The depth
 filter flagged one cell and the other three flagged none, so the depth floor of
 200 is doing all the filtering here. `n_passed` settles at 39 out of 40: the
 matrix is 20 sites by 2 samples, and the 15 cells where a sample made no call
@@ -1853,15 +1866,15 @@ cat("Nb:", nb$Nb, "with 95% CI [", nb$ci[1], ",", nb$ci[2], "],",
     nb$n_variants, "donor variants, log-likelihood", round(nb$loglik, 2), "\n")
 ```
 
-The estimate is 3, with a 95% interval from 1 to 7 from 14 donor variants. Three
+The estimate is 4, with a 95% interval from 2 to 8 from 14 donor variants. Three
 numbers decide whether to believe such an estimate. `n_variants` is the whole of
-the evidence: 14 sites cannot distinguish a bottleneck of 3 from one of 7, which
+the evidence: 14 sites cannot distinguish a bottleneck of 4 from one of 8, which
 is what the interval says. The interval's upper end must be well below `maxNb`,
 since an estimate that reaches the grid's edge is censored by the grid rather
-than supported by the data; `quickBottleneck()` issues no warning, so check
-`nb$ci[2]` against `maxNb` yourself, while `exactBottleneck()` warns, but only
-when the point estimate itself reaches `maxNb`. And the log-likelihood is only
-comparable between estimators run on the same sites.
+than supported by the data; `quickBottleneck()` and `exactBottleneck()` warn,
+but only when the point estimate itself reaches `maxNb`, so check `nb$ci[2]`
+against `maxNb` yourself. And the log-likelihood is only comparable between
+estimators run on the same sites.
 
 One further caution applies to the estimators that work from frequencies,
 `quickBottleneck()` and the `"presence_absence"` and `"wright_fisher"` methods
@@ -1874,7 +1887,7 @@ downwards. `"exact_bb"` cannot score these sites at all: it needs the
 recipient's depth at each one, so it leaves the nine out, says so in a message
 and counts them in `n_excluded` rather than `n_variants`. No estimator scores as
 a loss a recipient call at or above the threshold that quality control removed;
-such a site is left out, with a message. This is a synthetic pair, so 3 is not
+such a site is left out, with a message. This is a synthetic pair, so 4 is not
 an estimate of anything.
 
 ## Estimators that model depth
@@ -1900,11 +1913,11 @@ cat("Presence-absence Nb:", nb_pa$Nb, "with 95% CI [", nb_pa$ci[1], ",",
     nb_pa$ci[2], "] from", nb_pa$n_variants, "variants\n")
 ```
 
-This estimator returns 2, with an interval from 1 to 4, against the 3 and 1 to 7
-above, from the same 14 variants. The two intervals overlap heavily, which is
-the expected relationship between estimators using the same sites and different
-amounts of each site's information: they are not independent estimates to be
-averaged, and the difference between them measures the influence of the
+This estimator returns 2, with an interval from 1 to 4, against the 4 and 2 to 8
+above, from the same 14 variants. The two intervals overlap, from 2 to 4, which
+is the expected relationship between estimators using the same sites and
+different amounts of each site's information: they are not independent estimates
+to be averaged, and the difference between them measures the influence of the
 frequency information rather than any uncertainty about Nb. Choose the estimator
 that matches what your data support, report which one, and report its interval.
 
@@ -1912,13 +1925,13 @@ that matches what your data support, report which one, and report its interval.
 
 Bottleneck estimation is a field of its own, and the right move is usually to
 hand the data to a dedicated package rather than to re-estimate here.
-`asViralBottleneckInput()` writes the donor and recipient frequencies of one
+`donorVariantFrequencies()` writes the donor and recipient frequencies of one
 pair into a single frame, which is the input a beta-binomial estimator needs,
 and `exportPairFrequencies()` gives the fuller table with coordinates, alleles
 and a shared indicator for every site of the pair.
 
 ```{r transmission-export}
-head(asViralBottleneckInput(whe_qc, pairId = "pair_1"), 4)
+head(donorVariantFrequencies(whe_qc, pairId = "pair_1"), 4)
 head(exportPairFrequencies(whe_qc, pairId = "pair_1"), 4)
 ```
 
@@ -2556,7 +2569,9 @@ machine). The figures are meant for planning.
 | 400 | 800 | 20,785 | 382 MB | 3.5 s | 49 s |
 | 1,600 | 3,200 | 76,337 | 5.5 GB | 13 s | 202 s |
 
-The object takes 24 bytes for a site in a sample, over its five assays. Reading
+The object takes 24 bytes for a site in a sample, over its five assays; these
+tables have no `PASS` column, and one that has it adds the `callerPass` assay at
+4 bytes more. Reading
 takes little of the time, and memory sets the limit: the steps that follow need
 room to work in, and flagging and testing the largest of these objects took R to
 a peak of about 15 GB, nearly three times its size. The
@@ -2788,7 +2803,7 @@ routes are below, each shown in the section named.
 |---|---|---|
 | A table of calls, for `ggplot2`, `dplyr` or a model | `as(x, "data.frame")` | Converting to other containers |
 | A `VRanges`, for `r BiocStyle::Biocpkg("VariantAnnotation")` and what builds on it | `as(x, "VRanges")` | Converting to other containers |
-| Donor and recipient frequencies of a pair, for a bottleneck estimator | `asViralBottleneckInput()`, `exportPairFrequencies()` | Exporting for other tools |
+| Donor and recipient frequencies of a pair, for a bottleneck estimator | `donorVariantFrequencies()`, `exportPairFrequencies()` | Exporting for other tools |
 | One sequence per sample, for alignment and phylogenetics | `consensusSequences()` | Consensus sequences for between-host comparison |
 | A site frequency spectrum | `buildSFS()` | Building a spectrum |
 | The replicate comparison, site by site | `calcReplicateConcordance()` | Judging replicates against a sampling model |

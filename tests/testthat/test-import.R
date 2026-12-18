@@ -163,7 +163,7 @@ test_that("readWithinHostTable reads iVar TSV", {
     expect_true("altFreq" %in% assayNames(whe))
 })
 
-test_that("iVar's PASS and strand columns are not read, as the man page says", {
+test_that("iVar's PASS and strand columns change no result by default", {
     tsv <- tempfile(fileext = ".tsv")
     writeLines(c(paste("REGION", "POS", "REF", "ALT", "REF_DP", "ALT_DP",
                        "ALT_FREQ", "TOTAL_DP", "PVAL", "PASS", "REF_RV",

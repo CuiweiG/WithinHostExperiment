@@ -26,6 +26,7 @@
 #'   \item{Quality control}{
 #'     \code{\link{ISNVFilter}} (configure thresholds),
 #'     \code{\link{flagISNV}} (apply standard QC),
+#'     \code{\link{flagCallerRejected}} (the caller's own filter),
 #'     \code{\link{flagReplicateDiscordance}} (replicate-aware QC),
 #'     \code{\link{ConcordanceRule}} (how replicates must agree: a fixed
 #'     tolerance, or a test against a sampling model),
@@ -46,7 +47,7 @@
 #'   \item{Transmission analysis}{
 #'     \code{\link{transmissionPairs}},
 #'     \code{\link{exportPairFrequencies}},
-#'     \code{\link{asViralBottleneckInput}},
+#'     \code{\link{donorVariantFrequencies}},
 #'     \code{\link{calcSharedVariants}},
 #'     \code{\link{quickBottleneck}}
 #'   }

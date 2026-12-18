@@ -212,10 +212,10 @@ test_that("a recipient call removed by QC is left out of every estimator (was: s
     expect_identical(calcSharedVariants(whe, pairId = "p")$
                          n_donor_only_recipient_failed_qc, 1L)
     left_out <- "1 donor variant site\\(s\\) where QC removed a recipient call"
-    expect_message(vb <- asViralBottleneckInput(whe, pairId = "p"), left_out)
+    expect_message(vb <- donorVariantFrequencies(whe, pairId = "p"), left_out)
     expect_identical(vb$pos, c(10L, 30L, 40L))
     ## without the QC mask the call is used as it was made
-    expect_no_message(raw <- asViralBottleneckInput(whe, pairId = "p",
+    expect_no_message(raw <- donorVariantFrequencies(whe, pairId = "p",
                                                     usePassedOnly = FALSE))
     expect_identical(raw$recipient_freq, c(0.7, 0.97, 0, 0.05))
     ## the exported table keeps its columns
@@ -318,7 +318,7 @@ test_that("a recipient call below threshold that QC removed stays an absence (wa
             role = c("donor", "recipient"), pair_id = c("p", "p"),
             row.names = c("d", "r")))
     whe <- flagISNV(whe, ISNVFilter(maxFreq = 0.95))
-    expect_message(vb <- asViralBottleneckInput(whe, pairId = "p"),
+    expect_message(vb <- donorVariantFrequencies(whe, pairId = "p"),
                    "1 donor variant site\\(s\\)")
     expect_identical(vb$pos, c(10L, 20L))
     expect_identical(vb$recipient_freq, c(0.3, 0))
@@ -352,10 +352,16 @@ test_that("exact_bb derives a missing recipient count from frequency and depth (
     ac <- SummarizedExperiment::assay(no_alt, "altCount")
     ac[, "recipient"] <- NA_integer_
     SummarizedExperiment::assay(no_alt, "altCount") <- ac
-    pair <- WithinHostExperiment:::.extractPairData(whe, "p1", 0.03,
-                                                    need_counts = TRUE)
-    derived <- WithinHostExperiment:::.extractPairData(no_alt, "p1", 0.03,
-                                                       need_counts = TRUE)
+    ## ten donor variants are at sites the recipient's file does not list
+    unknown <- "exact_bb uses no donor variant whose recipient depth"
+    expect_message(
+        pair <- WithinHostExperiment:::.extractPairData(
+            whe, "p1", 0.03, need_counts = TRUE),
+        unknown)
+    expect_message(
+        derived <- WithinHostExperiment:::.extractPairData(
+            no_alt, "p1", 0.03, need_counts = TRUE),
+        unknown)
     expect_identical(derived$recipient_alt, pair$recipient_alt)
     run <- function(w) suppressWarnings(suppressMessages(
         exactBottleneck(w, pairId = "p1", maxNb = 60L, method = "exact_bb")))
@@ -374,4 +380,52 @@ test_that("exact_bb derives a missing recipient count from frequency and depth (
                                                       need_counts = TRUE)
     expect_identical(c(absent$recipient_alt, absent$recipient_depth),
                      c(0L, 800L))
+})
+
+test_that(".exactBBSiteLogLik() uses the shapes j and Nb - j between its two boundary terms (was: both moved by 0.001)", {
+    ebb <- WithinHostExperiment:::.exactBBSiteLogLik
+    ## log beta-binomial probability as an urn scheme, without the beta
+    ## function: k reads of n carry the variant when each read adds one
+    ## to its own kind, starting from a and b
+    urn <- function(k, n, a, b) {
+        lchoose(n, k) + sum(log(a + seq_len(k) - 1)) +
+            sum(log(b + seq_len(n - k) - 1)) - sum(log(a + b + seq_len(n) - 1))
+    }
+    ## the documented likelihood: binomial reads at an error probability
+    ## of threshold / 2 when no founder, or every founder, carries the
+    ## variant, and beta-binomial reads with shapes j and Nb - j otherwise
+    documented <- function(nu_d, k_r, n_r, Nb, threshold) {
+        terms <- vapply(0:Nb, function(j) {
+            obs <- if (j == 0L) {
+                stats::dbinom(k_r, n_r, threshold / 2, log = TRUE)
+            } else if (j == Nb) {
+                stats::dbinom(k_r, n_r, 1 - threshold / 2, log = TRUE)
+            } else {
+                urn(k_r, n_r, j, Nb - j)
+            }
+            stats::dbinom(j, Nb, nu_d, log = TRUE) + obs
+        }, numeric(1))
+        max(terms) + log(sum(exp(terms - max(terms))))
+    }
+    grid <- expand.grid(nu_d = c(0.03, 0.3, 0.9),
+                        frac = c(0, 0.01, 0.3, 0.99, 1),
+                        n_r = c(20L, 500L, 5000L),
+                        Nb = c(1L, 2L, 3L, 10L, 50L))
+    grid$k_r <- as.integer(round(grid$frac * grid$n_r))
+    pkg <- mapply(ebb, grid$nu_d, grid$k_r, grid$n_r, grid$Nb, 0.03)
+    ref <- mapply(documented, grid$nu_d, grid$k_r, grid$n_r, grid$Nb, 0.03)
+    expect_true(all(is.finite(ref)))
+    expect_lt(max(abs(pkg - ref)), 1e-9)
+    ## two founders, one of each kind: the recipient frequency is
+    ## uniform, so every read count from 0 to n_r is equally likely
+    d <- 0.3
+    th <- 0.03
+    for (k_r in c(0L, 7L, 40L)) {
+        expect_equal(
+            exp(ebb(d, k_r, 40L, 2L, th)),
+            (1 - d)^2 * stats::dbinom(k_r, 40L, th / 2) +
+                2 * d * (1 - d) / 41 +
+                d^2 * stats::dbinom(k_r, 40L, 1 - th / 2),
+            tolerance = 1e-12)
+    }
 })

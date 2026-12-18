@@ -50,6 +50,7 @@ reference:
       - ConcordanceRule
       - adaptiveFilter
       - flagISNV
+      - flagCallerRejected
       - flagPrimerSites
       - flagReplicateDiscordance
       - calcReplicateConcordance
@@ -116,7 +117,7 @@ reference:
       - quickBottleneck
       - exactBottleneck
       - exportPairFrequencies
-      - asViralBottleneckInput
+      - donorVariantFrequencies
 
   - title: "Longitudinal"
     desc: >

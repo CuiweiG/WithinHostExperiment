@@ -126,9 +126,9 @@ test_that("WithinHostExperiment stores metadata", {
     expect_equal(metadata(whe)$genome_length, 1000L)
 })
 
-# ---- asViralBottleneckInput: no shared ----
+# ---- donorVariantFrequencies: no shared ----
 
-test_that("asViralBottleneckInput handles no shared variants", {
+test_that("donorVariantFrequencies handles no shared variants", {
     vcf1 <- system.file("extdata", "test_donor.vcf",
                         package = "WithinHostExperiment")
     vcf2 <- system.file("extdata", "test_independent.vcf",
@@ -139,7 +139,7 @@ test_that("asViralBottleneckInput handles no shared variants", {
             role      = c("donor", "recipient"),
             pair_id   = c("px", "px")),
         caller = "ivar")
-    vb <- asViralBottleneckInput(whe, pairId = "px")
+    vb <- donorVariantFrequencies(whe, pairId = "px")
     expect_true(is.data.frame(vb))
     expect_true(all(vb$recipient_freq == 0))
 })

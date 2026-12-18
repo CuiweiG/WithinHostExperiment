@@ -81,5 +81,6 @@ passedISNV(whe)
   \code{\link{ConcordanceRule}} for the replicate rule,
   \code{\link{passedISNV}} for extracting passed variants,
   \code{\link{qcSummary}} for QC report,
-  \code{\link{flagReplicateDiscordance}} for replicate QC.
+  \code{\link{flagReplicateDiscordance}} for replicate QC,
+  \code{\link{flagCallerRejected}} for the caller's own filter.
 }

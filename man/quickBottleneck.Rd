@@ -13,7 +13,10 @@ pairs defined in \code{colData}.}
 \item{pairId}{Character. Which pair to estimate.}
 
 \item{maxNb}{Integer. Maximum bottleneck size to evaluate
-(default: 200); a single whole number of at least 1.}
+(default: 200); a single whole number of at least 1. An estimate
+equal to \code{maxNb} comes with a warning, as from
+\code{\link{exactBottleneck}}: the grid, not the data, then sets
+it.}
 
 \item{threshold}{Numeric. Variant calling threshold (default: 0.03), a
 single number above 0 and below 0.5.}
@@ -25,7 +28,7 @@ A named list: Nb (MLE), ci (95\% CI), loglik,
   variants at or above \code{threshold} left out:
   \code{recipient_failed_qc}, sites where QC removed a recipient call
   at or above \code{threshold}, which is not an absence (see
-  \code{\link{asViralBottleneckInput}}); \code{unknown_depth}, always 0
+  \code{\link{donorVariantFrequencies}}); \code{unknown_depth}, always 0
   here, since this method does not use depths; and
   \code{donor_near_fixation}, donor variants above
   \code{1 - threshold}.
@@ -33,20 +36,79 @@ A named list: Nb (MLE), ci (95\% CI), loglik,
 \description{
 Estimates transmission bottleneck size using the approximate
 beta-binomial method of Sobel Leonard et al. (2017), which
-does not model sequencing depth explicitly. For the exact
+does not model sequencing depth explicitly. One term of the
+likelihood deliberately departs from the published method; it is
+given under Details. For the exact
 beta-binomial method (which accounts for finite read depth)
 or other approaches (presence-absence, KL divergence,
 Wright-Fisher), use the \pkg{ViralBottleneck} package
-(Zheng et al. 2025, \emph{Virus Evolution} 11:veaf071)
-via \code{\link{asViralBottleneckInput}}.
+(Zheng et al. 2025, \emph{Virus Evolution} 11:veaf071).
+\code{\link{donorVariantFrequencies}} returns the table of
+frequencies this function estimates from; it is not that package's
+input.
 }
 \details{
+Of the \code{Nb} genomes that found the recipient's infection, the
+number \eqn{k} that carry a donor variant of frequency
+\eqn{\nu_d}{nu_d} is binomial with size \code{Nb} and probability
+\eqn{\nu_d}{nu_d}. Given \eqn{k}, the recipient frequency of the
+variant is \eqn{\mathrm{Beta}(k, Nb - k)}{Beta(k, Nb - k)}, which is a
+point mass at 0 for \eqn{k = 0} and a point mass at 1 for
+\eqn{k = Nb}. What a donor variant adds to the likelihood depends on
+the recipient frequency \eqn{\nu_r}{nu_r} recorded for it:
+\describe{
+  \item{below \code{threshold}}{The variant was not called in the
+    recipient. The term is the sum, over \eqn{k} from 0 to
+    \code{Nb}, of the probability of \eqn{k} times the probability,
+    given \eqn{k}, of a recipient frequency below \code{threshold}.}
+  \item{from \code{threshold} to \code{1 - threshold}}{The term is
+    the sum, over \eqn{k} from 1 to \code{Nb - 1}, of the probability
+    of \eqn{k} times the density, given \eqn{k}, of the recipient
+    frequency at \eqn{\nu_r}{nu_r}. The point masses of \eqn{k = 0}
+    and \eqn{k = Nb} have no density there.}
+  \item{above \code{1 - threshold}}{The other allele of the site was
+    not called in the recipient. The term is the sum, over \eqn{k}
+    from 0 to \code{Nb}, of the probability of \eqn{k} times the
+    probability, given \eqn{k}, of a recipient frequency above
+    \code{1 - threshold}.}
+}
+The first two terms are those of Sobel Leonard et al. (2017), with the
+shapes \eqn{k} and \eqn{Nb - k} as published. Under this model a
+recipient that carries both alleles of a site was founded by at least
+one genome of each kind, so a donor variant found in the recipient at
+a frequency from \code{threshold} to \code{1 - threshold} has
+likelihood 0 at \code{Nb = 1}: for a pair with such a variant the
+estimate and both ends of its interval are at least 2. The method
+scores the recorded recipient frequency as it stands, with no term
+for sequencing error, so one recipient call at a frequency from
+\code{threshold} to \code{1 - threshold} rules out \code{Nb = 1}
+whether or not the call is genuine. Where a single founder is
+plausible and such a call may be an error, the interval can leave out
+the true size; \code{\link{exactBottleneck}} with
+\code{method = "exact_bb"} works from read counts, and its terms for
+\eqn{k = 0} and \eqn{k = Nb} allow for misread bases.
+
+The third term goes beyond the published method, which uses the beta
+density at every called frequency; the point mass of \eqn{k = Nb}
+has no density at a recipient frequency of 1, whatever \code{Nb}.
+The term used here is the published one for a variant below
+\code{threshold}, applied to the other allele of the site, whose
+recipient frequency \eqn{1 - \nu_r}{1 - nu_r} is below
+\code{threshold}. A recipient
+frequency above \code{1 - threshold} is thus read as one that the
+caller cannot tell from fixation, as one below \code{threshold} is
+read as one it cannot tell from absence, and the likelihood of a site
+is the same whichever of its two alleles is taken as the variant.
+
 As in the published method, the donor variants used have frequencies
 from \code{threshold} to \code{1 - threshold}; those above are left
 out, with a message, since a donor variant at frequency 1 that the
 recipient lacks has probability 0 under every \code{Nb}. The function
 stops with an error when the log-likelihood is not finite at any
 \code{Nb} of the grid, where it would otherwise return \code{Nb = 1}.
+With \code{maxNb = 1} it stops in this way for a pair in which the
+recipient carries a donor variant at a frequency from
+\code{threshold} to \code{1 - threshold}.
 }
 \examples{
 vcf1 <- system.file("extdata", "test_donor.vcf",

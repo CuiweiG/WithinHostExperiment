@@ -4,21 +4,30 @@
 \alias{WHE-combine}
 \alias{combineRows,WithinHostExperiment-method}
 \alias{combineCols,WithinHostExperiment-method}
+\alias{rbind,WithinHostExperiment-method}
+\alias{cbind,WithinHostExperiment-method}
 \title{Combine WithinHostExperiment objects by rows or columns}
 \usage{
 \S4method{combineRows}{WithinHostExperiment}(x, ...)
 
 \S4method{combineCols}{WithinHostExperiment}(x, ..., use.names = TRUE)
+
+\S4method{rbind}{WithinHostExperiment}(..., deparse.level = 1)
+
+\S4method{cbind}{WithinHostExperiment}(..., deparse.level = 1)
 }
 \arguments{
 \item{x}{A \code{\link{WithinHostExperiment}}.}
 
 \item{...}{Further \code{\link{WithinHostExperiment}} objects to
-combine.}
+combine; for \code{rbind} and \code{cbind}, all the objects.}
 
 \item{use.names}{Accepted for compatibility with the generic. Sites
 are matched by sequence name, position and alleles, not by row
 name.}
+
+\item{deparse.level}{Accepted for compatibility with the generic and
+not used.}
 }
 \value{
 A \code{\link{WithinHostExperiment}}.
@@ -41,6 +50,30 @@ counting them. Objects read from separate files usually hold
 different sites; read the files together with
 \code{\link{readWithinHost}} instead, which takes the union.
 QC logs and filters from all objects are merged.
+The assays are those of the first object, together with
+\code{callerPass} and the strand counts when any object has them,
+which are \code{NA} in the cells of an object without them. When some
+objects have the \code{variantType} column and others lack it, the
+rows of the others are given their type from \code{ref} and
+\code{alt}, as an import does, and \code{NA} without those columns.
+Any other assay that only a later object has is left out, and one
+that the first object has and another lacks is an error naming the
+assay and the object.
+}
+\details{
+\code{rbind} and \code{cbind} are the methods of
+\code{SummarizedExperiment}, which need the same assays in every
+object, with one step before them: each object is given the
+\code{callerPass} and strand count assays that any of them has, as
+\code{NA}, and, when another object has the \code{variantType}
+column, its own from \code{ref} and \code{alt}. Unlike
+\code{combineRows} and \code{combineCols}, the two reorder nothing
+and merge no QC history: samples or sites held in another order are
+an error, and the QC log and filters are the first object's alone.
+Both are methods of the generics of \pkg{BiocGenerics}, which the
+package exports with them: once it is attached, \code{rbind()} and
+\code{cbind()} are those generics, which pass an object without a
+method of its own to the functions of base R.
 }
 \examples{
 data(example_whe)
@@ -53,4 +86,9 @@ whe_d <- example_whe[, 1]
 whe_r <- example_whe[, 2]
 merged <- combineCols(whe_d, whe_r)
 ncol(merged)
+
+## rbind() and cbind() keep the QC log and filters of the first
+## object only
+nrow(rbind(whe1, whe2))
+ncol(cbind(whe_d, whe_r))
 }

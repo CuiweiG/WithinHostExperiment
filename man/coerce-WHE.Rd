@@ -27,7 +27,12 @@ taking every sample the file holds. Coercion to and from a
 and its length, including sequences without a call, since the genome
 length that \code{\link{calcDiversity}} divides by sums over all of
 them. The VCF coercion keeps the lengths of the file's \code{##contig}
-lines.
+lines and, like \code{readWithinHost()}, the \code{FILTER} column as
+the assay \code{callerPass}; it imports no strand counts. The data
+frame has one column for each assay, and a logical assay, such as
+\code{qcPass} or \code{callerPass}, stays logical; the \code{VRanges}
+carries neither \code{callerPass} nor the strand counts, and neither
+it nor the data frame carries \code{variantType}.
 }
 \examples{
 data(example_whe)

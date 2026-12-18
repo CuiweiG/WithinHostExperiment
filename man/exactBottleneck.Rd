@@ -57,7 +57,7 @@ A named list with components:
     \code{threshold} that were left out, by reason:
     \code{recipient_failed_qc}, sites where QC removed a recipient
     call at or above \code{threshold}, which is not an absence (see
-    \code{\link{asViralBottleneckInput}}), left out by every method;
+    \code{\link{donorVariantFrequencies}}), left out by every method;
     \code{unknown_depth}, sites of unknown recipient depth, which
     only \code{exact_bb} leaves out; and \code{donor_near_fixation},
     donor variants above \code{1 - threshold}, which

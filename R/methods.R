@@ -615,13 +615,38 @@ setMethod("[", "WithinHostExperiment",
 #' different sites; read the files together with
 #' \code{\link{readWithinHost}} instead, which takes the union.
 #' QC logs and filters from all objects are merged.
+#' The assays are those of the first object, together with
+#' \code{callerPass} and the strand counts when any object has them,
+#' which are \code{NA} in the cells of an object without them. When some
+#' objects have the \code{variantType} column and others lack it, the
+#' rows of the others are given their type from \code{ref} and
+#' \code{alt}, as an import does, and \code{NA} without those columns.
+#' Any other assay that only a later object has is left out, and one
+#' that the first object has and another lacks is an error naming the
+#' assay and the object.
+#'
+#' \code{rbind} and \code{cbind} are the methods of
+#' \code{SummarizedExperiment}, which need the same assays in every
+#' object, with one step before them: each object is given the
+#' \code{callerPass} and strand count assays that any of them has, as
+#' \code{NA}, and, when another object has the \code{variantType}
+#' column, its own from \code{ref} and \code{alt}. Unlike
+#' \code{combineRows} and \code{combineCols}, the two reorder nothing
+#' and merge no QC history: samples or sites held in another order are
+#' an error, and the QC log and filters are the first object's alone.
+#' Both are methods of the generics of \pkg{BiocGenerics}, which the
+#' package exports with them: once it is attached, \code{rbind()} and
+#' \code{cbind()} are those generics, which pass an object without a
+#' method of its own to the functions of base R.
 #'
 #' @param x A \code{\link{WithinHostExperiment}}.
 #' @param ... Further \code{\link{WithinHostExperiment}} objects to
-#'   combine.
+#'   combine; for \code{rbind} and \code{cbind}, all the objects.
 #' @param use.names Accepted for compatibility with the generic. Sites
 #'   are matched by sequence name, position and alleles, not by row
 #'   name.
+#' @param deparse.level Accepted for compatibility with the generic and
+#'   not used.
 #'
 #' @return A \code{\link{WithinHostExperiment}}.
 #'
@@ -629,6 +654,7 @@ setMethod("[", "WithinHostExperiment",
 #' @aliases combineRows,WithinHostExperiment-method
 #'   combineCols,WithinHostExperiment-method
 #' @importFrom S4Vectors combineRows combineCols
+#' @importFrom BiocGenerics rbind cbind
 #' @examples
 #' data(example_whe)
 #' whe1 <- example_whe[1:10, ]
@@ -640,6 +666,11 @@ setMethod("[", "WithinHostExperiment",
 #' whe_r <- example_whe[, 2]
 #' merged <- combineCols(whe_d, whe_r)
 #' ncol(merged)
+#'
+#' ## rbind() and cbind() keep the QC log and filters of the first
+#' ## object only
+#' nrow(rbind(whe1, whe2))
+#' ncol(cbind(whe_d, whe_r))
 NULL
 
 #' @rdname WHE-combine
@@ -651,6 +682,8 @@ setMethod("combineRows", "WithinHostExperiment", function(x, ...) {
     ## Samples are matched by name: the same samples in another order are
     ## put in the first object's order, and other samples are an error
     args <- .alignTo(args, .colKey, "samples", "combineRows()")
+    .checkFirstAssays(args, "combineRows()")
+    args <- .fillVariantType(args)
     ## Merge qcLogs and qcFilters
     all_logs <- .mergeQcLogs(args)
     all_filters <- unlist(lapply(args, qcFilters),
@@ -663,9 +696,9 @@ setMethod("combineRows", "WithinHostExperiment", function(x, ...) {
     cd <- colData(args[[1L]])
 
     ## Concatenate assay matrices by rows
-    anames <- assayNames(args[[1L]])
+    anames <- .combinedAssayNames(args)
     merged_assays <- lapply(anames, function(nm) {
-        mats <- lapply(args, function(obj) assay(obj, nm))
+        mats <- lapply(args, .assayOrBlank, nm)
         do.call(base::rbind, mats)
     })
     names(merged_assays) <- anames
@@ -692,6 +725,8 @@ setMethod("combineCols", "WithinHostExperiment",
         " Objects read from separate files usually hold different sites; ",
         "read the files together, as readWithinHost(c(vcf1, vcf2)) does, ",
         "to take the union of their sites."))
+    .checkFirstAssays(args, "combineCols()")
+    args <- .fillVariantType(args)
     all_logs <- .mergeQcLogs(args)
     all_filters <- unlist(lapply(args, qcFilters),
                           recursive = FALSE)
@@ -713,10 +748,10 @@ setMethod("combineCols", "WithinHostExperiment",
     rownames(all_cd) <- NULL
 
     ## Concatenate assay matrices by columns
-    anames <- assayNames(args[[1L]])
+    anames <- .combinedAssayNames(args)
     merged_assays <- lapply(anames, function(nm) {
         mats <- lapply(args, function(obj) {
-            m <- assay(obj, nm)
+            m <- .assayOrBlank(obj, nm)
             rownames(m) <- NULL
             m
         })
@@ -730,6 +765,121 @@ setMethod("combineCols", "WithinHostExperiment",
     new("WithinHostExperiment", se,
         qcLog = all_logs, qcFilters = all_filters)
 })
+
+#' @rdname WHE-combine
+#' @export
+setMethod("rbind", "WithinHostExperiment",
+    function(..., deparse.level = 1) {
+    ## the method of SummarizedExperiment needs the same assays in every
+    ## object, and gives NA to the rows of one without variantType
+    args <- .shareOptionalAssays(.fillVariantType(list(...)))
+    do.call(callNextMethod, c(args, list(deparse.level = deparse.level)))
+})
+
+#' @rdname WHE-combine
+#' @export
+setMethod("cbind", "WithinHostExperiment",
+    function(..., deparse.level = 1) {
+    ## an object without ref and alt is left untyped: the method of
+    ## SummarizedExperiment takes the column from another object, and
+    ## stops when two objects differ in it
+    args <- .fillVariantType(list(...), blank = FALSE)
+    args <- .shareOptionalAssays(args)
+    do.call(callNextMethod, c(args, list(deparse.level = deparse.level)))
+})
+
+## The assays an import adds only when its files carry them, each with
+## the NA of its type: the caller's verdict, logical, and the reads on
+## each strand, integer.
+.optionalAssays <- function() {
+    c(list(callerPass = NA),
+      stats::setNames(rep(list(NA_integer_), length(.STRAND_ASSAYS)),
+                      .STRAND_ASSAYS))
+}
+
+## The assays of a combined object: those of the first object, and the
+## optional assays that any other object has. When another object adds
+## one, all the optional assays stand as an import places them, in its
+## order and before qcPass, whichever object comes first. Otherwise the
+## first object's names are returned unchanged.
+.combinedAssayNames <- function(args) {
+    first <- assayNames(args[[1L]])
+    opt <- names(.optionalAssays())
+    held <- unique(unlist(lapply(args, assayNames), use.names = FALSE))
+    kept <- intersect(opt, held)
+    if (all(kept %in% first)) return(first)
+    rest <- setdiff(first, opt)
+    at <- match("qcPass", rest)
+    append(rest, kept, after = if (is.na(at)) length(rest) else at - 1L)
+}
+
+## An assay of the first object, other than the optional ones, must be
+## in every object: say which argument lacks which, where
+## SummarizedExperiment would report an invalid subscript
+.checkFirstAssays <- function(args, fun) {
+    need <- setdiff(assayNames(args[[1L]]), names(.optionalAssays()))
+    for (k in seq_along(args)[-1L]) {
+        lacks <- setdiff(need, assayNames(args[[k]]))
+        if (length(lacks))
+            stop(fun, " needs the first object's assays in every object, ",
+                 "but argument ", k, " lacks ", length(lacks), " of them (",
+                 paste(lacks, collapse = ", "), "). Only callerPass and ",
+                 "the strand counts are filled with NA.", call. = FALSE)
+    }
+    invisible(TRUE)
+}
+
+## An assay of an object, or, for an optional assay it lacks, a matrix
+## of NA of that assay's type: the object says nothing about those cells
+.assayOrBlank <- function(obj, nm) {
+    blank <- .optionalAssays()
+    if (nm %in% assayNames(obj) || !nm %in% names(blank))
+        return(assay(obj, nm))
+    matrix(blank[[nm]], nrow = nrow(obj), ncol = ncol(obj),
+           dimnames = dimnames(obj))
+}
+
+## Give every object the optional assays that any of them has, as NA of
+## the assay's type, and put its assays in the order of
+## .combinedAssayNames(): rbind() and cbind() of SummarizedExperiment
+## need the same assays in every object. Objects that hold the same
+## optional assays are returned as they are.
+.shareOptionalAssays <- function(args) {
+    opt <- names(.optionalAssays())
+    held <- lapply(args, function(obj) intersect(opt, assayNames(obj)))
+    if (length(unique(held)) == 1L) return(args)
+    anames <- .combinedAssayNames(args)
+    lapply(args, function(obj) {
+        own <- assayNames(obj)
+        nms <- c(intersect(anames, c(own, opt)), setdiff(own, anames))
+        SummarizedExperiment::assays(obj) <- lapply(
+            stats::setNames(nms, nms), function(nm) .assayOrBlank(obj, nm))
+        obj
+    })
+}
+
+## When some object has the variantType column and another lacks it,
+## give the other the column too, judged from its alleles as an import
+## does, so that the combined rows are labelled in one way. An object
+## without ref and alt gets NA, or is left as it is when 'blank' is
+## FALSE.
+.fillVariantType <- function(args, blank = TRUE) {
+    has <- vapply(args, function(obj) "variantType" %in%
+        colnames(S4Vectors::mcols(rowRanges(obj))), logical(1))
+    if (all(has) || !any(has)) return(args)
+    for (k in which(!has)) {
+        mc <- S4Vectors::mcols(rowRanges(args[[k]]))
+        typed <- all(c("ref", "alt") %in% colnames(mc))
+        if (!typed && !blank) next
+        type <- if (typed) {
+            .variantType(mc$ref, mc$alt)
+        } else {
+            rep(NA_character_, nrow(args[[k]]))
+        }
+        S4Vectors::mcols(rowRanges(args[[k]]))$variantType <- type
+    }
+    args
+}
 
 ## The seqname:start:ref:alt keys by which combineCols() matches rows
 .rowKey <- function(obj) {
@@ -817,7 +967,12 @@ setMethod("combineCols", "WithinHostExperiment",
 #' and its length, including sequences without a call, since the genome
 #' length that \code{\link{calcDiversity}} divides by sums over all of
 #' them. The VCF coercion keeps the lengths of the file's \code{##contig}
-#' lines.
+#' lines and, like \code{readWithinHost()}, the \code{FILTER} column as
+#' the assay \code{callerPass}; it imports no strand counts. The data
+#' frame has one column for each assay, and a logical assay, such as
+#' \code{qcPass} or \code{callerPass}, stays logical; the \code{VRanges}
+#' carries neither \code{callerPass} nor the strand counts, and neither
+#' it nor the data frame carries \code{variantType}.
 #'
 #' @name coerce-WHE
 #' @rdname coerce-WHE
@@ -879,7 +1034,10 @@ setAs("WithinHostExperiment", "data.frame", function(from) {
     )
 
     for (aname in setdiff(assayNames(from), c("altFreq", "qcPass"))) {
-        result[[aname]] <- as.numeric(assay(from, aname))
+        values <- assay(from, aname)
+        ## a logical assay, such as callerPass, stays logical
+        result[[aname]] <- if (is.logical(values)) as.logical(values)
+                           else as.numeric(values)
     }
 
     if ("qcPass" %in% assayNames(from)) {

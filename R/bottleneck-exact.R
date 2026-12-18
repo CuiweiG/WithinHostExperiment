@@ -92,7 +92,7 @@ NULL
 #'     \code{threshold} that were left out, by reason:
 #'     \code{recipient_failed_qc}, sites where QC removed a recipient
 #'     call at or above \code{threshold}, which is not an absence (see
-#'     \code{\link{asViralBottleneckInput}}), left out by every method;
+#'     \code{\link{donorVariantFrequencies}}), left out by every method;
 #'     \code{unknown_depth}, sites of unknown recipient depth, which
 #'     only \code{exact_bb} leaves out; and \code{donor_near_fixation},
 #'     donor variants above \code{1 - threshold}, which
@@ -178,8 +178,7 @@ exactBottleneck <- function(whe, pairId, maxNb = 500L,
 }
 
 #' @keywords internal
-.exactBBSiteLogLik <- function(nu_d, k_r, n_r, Nb, threshold,
-                                eps = 0.001) {
+.exactBBSiteLogLik <- function(nu_d, k_r, n_r, Nb, threshold) {
     log_probs <- numeric(Nb + 1L)
     for (j in 0:Nb) {
         log_p_j <- dbinom(j, Nb, nu_d, log = TRUE)
@@ -194,12 +193,10 @@ exactBottleneck <- function(whe, pairId, maxNb = 500L,
                                 log = TRUE)
             log_probs[j + 1L] <- log_p_j + log_p_obs
         } else {
-            alpha  <- j + eps
-            beta_p <- Nb - j + eps
-            ## Expected recipient frequency drawn from Beta, then
-            ## read counts from Binomial.  Integrate analytically
+            ## Expected recipient frequency drawn from Beta(j, Nb - j),
+            ## then read counts from Binomial.  Integrate analytically
             ## via beta-binomial PMF.
-            log_p_obs <- .logBetaBinomPMF(k_r, n_r, alpha, beta_p)
+            log_p_obs <- .logBetaBinomPMF(k_r, n_r, j, Nb - j)
             log_probs[j + 1L] <- log_p_j + log_p_obs
         }
     }
@@ -409,10 +406,7 @@ exactBottleneck <- function(whe, pairId, maxNb = 500L,
     mle_idx <- which.max(ll_vals)
     nb_mle  <- mle_idx
     max_ll  <- ll_vals[mle_idx]
-    if (nb_mle == maxNb)
-        warning("The maximum likelihood estimate reached maxNb (", maxNb,
-                "); the bottleneck size is censored by the grid. ",
-                "Increase maxNb.", call. = FALSE)
+    .warnAtMaxNb(nb_mle, maxNb)
 
     if (nboot > 0L) {
         ci <- .bootstrapCI(nboot, maxNb, n_var, method, ...)
