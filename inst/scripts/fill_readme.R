@@ -47,6 +47,8 @@ if (opened != length(placeholders)) {
 ## the values of one run against the figures of another.
 figures <- utils::read.csv(figureFile, colClasses = "character", check.names = FALSE)
 shown <- unique(regmatches(text, gregexpr('(?<=<img src=")[^"]+', text, perl = TRUE))[[1]])
+## The logo is not a figure of that script and carries no recorded values
+shown <- setdiff(shown, file.path("man", "figures", "logo.png"))
 for (img in shown) {
     i <- match(img, figures$file)
     if (is.na(i))

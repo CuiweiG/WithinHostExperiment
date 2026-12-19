@@ -1,19 +1,15 @@
-<div align="center">
+# WithinHostExperiment <img src="man/figures/logo.png" align="right" height="139" alt="" />
 
-# WithinHostExperiment
-
-*Bioconductor Infrastructure for Within-Host Pathogen Variant QC,
-Diversity, and Transmission Bottleneck Workflows*
-
+<!-- badges: start -->
 [![Bioconductor release](https://img.shields.io/badge/Bioconductor-release-blue.svg)](https://bioconductor.org/packages/release/bioc/html/WithinHostExperiment.html)
 [![Platforms](https://bioconductor.org/shields/availability/release/WithinHostExperiment.svg)](https://bioconductor.org/packages/WithinHostExperiment/)
 [![Bioconductor devel build](https://bioconductor.org/shields/build/devel/bioc/WithinHostExperiment.svg)](https://bioconductor.org/checkResults/devel/bioc-LATEST/WithinHostExperiment/)
 [![DOI](https://img.shields.io/badge/DOI-10.18129%2FB9.bioc.WithinHostExperiment-blue.svg)](https://doi.org/10.18129/B9.bioc.WithinHostExperiment)
 [![License: Artistic-2.0](https://img.shields.io/badge/License-Artistic--2.0-blue.svg)](https://opensource.org/licenses/Artistic-2.0)
+<!-- badges: end -->
 
-</div>
-
----
+*Bioconductor Infrastructure for Within-Host Pathogen Variant QC,
+Diversity, and Transmission Bottleneck Workflows*
 
 ## Why does this package exist?
 
@@ -40,49 +36,15 @@ practical problems:
 replicate-aware QC, diversity and longitudinal summaries to export for
 bottleneck estimation.
 
----
-
-## Data sources
-
-All figures use real, publicly available data:
-
-| Source | Data | Role |
-|---------|-----------|------|
-| **Bendall *et al.* (2023)** *Nat. Commun.* 14:272 | {{data::::iSNV calls::%d}} iSNVs, {{data::::samples::%d}} samples, duplicate sequencing, {{data::::transmission pairs in metadata::%d}} donor-recipient pairs (a pair of people is listed once for each direction where the study's table gives both) | QC, diversity, transmission, population genetics (Figs 1--3, 5--6) |
-| **Farjo *et al.* (2024)** *J. Virol.* 98:e01618-23 | Participant 432870: {{fig4::::saliva samples in the source data::%d}} daily saliva samples; the {{fig4::::samples analysed (mean coverage >= 1000x)::%d}} that the study analysed (mean coverage of at least 1,000x; days {{fig4::::days of infection analysed::%s}}) are used | Longitudinal within-host evolution (Fig 4) |
-| **NCBI RefSeq** NC_045512.2 | SARS-CoV-2 gene annotation (GFF3) and reference sequence (FASTA) | `annotateGenes()` (Fig 3b); `annotateCodonChange()`, through `VariantAnnotation::predictCoding()`, and the site counts of `pNpSWithinHost()` (Fig 5b) |
-
-Four files from the Bendall *et al.* call table ship inside the package,
-in `inst/extdata`: both technical replicates of the donor and of the
-recipient of household HH6, four of the study's 159 calls, which the
-vignette and the tests use as real data. The study's repository states no
-licence, so they are reproduced as a short excerpt attributed to the
-paper and to the repository, and anyone wanting the data for their own
-work should take them from the source. The Farjo *et al.* files used for
-Figure 4 are kept only in the repository, not in the package, and come
-from a repository released under the MIT licence, whose notice is kept
-with them in `inst/scripts/real_data/LICENSE-BrookeLab.txt`. For the
-two NCBI RefSeq files, NCBI states that it places no restrictions on the
-use or distribution of the data in its molecular databases
-(<https://www.ncbi.nlm.nih.gov/home/about/policies/>, accessed
-28 November 2026). `inst/scripts/README.md` gives the provenance of
-every shipped file.
-
-All figures were made with {{session::::R version::%s}} by
-`inst/scripts/generate_readme_figures.R`, which also writes every number
-quoted below to `inst/scripts/readme_values/readme_figure_values.csv`;
-the captions are filled from
-that file by `inst/scripts/fill_readme.R`, which refuses to write a caption
-for a figure that run did not produce. No data were simulated. Frequencies
-are those of replicate 1 throughout, except in Figure 2, which bins the mean
-of the two replicates.
+Every figure below is drawn from real, published data; the sources
+are listed under [Data sources](#data-sources).
 
 ---
 
 ## Problem 1: Unreplicated calls include noise
 
 <div align="center">
-<img src="man/figures/fig1_replicate_qc.png" width="720" alt="Replicate-aware QC impact"/>
+<img src="man/figures/fig1_replicate_qc.png" width="100%" alt="Replicate-aware QC impact"/>
 </div>
 
 > **Figure 1 | Replicate-aware QC and post-hoc threshold exploration.**
@@ -105,7 +67,7 @@ of the two replicates.
 > anything; the dashed lines mark 2 and 5 percentage points.
 
 <div align="center">
-<img src="man/figures/fig2_frequency_spectrum.png" width="480" alt="iSNV frequency spectrum"/>
+<img src="man/figures/fig2_frequency_spectrum.png" width="540" alt="iSNV frequency spectrum"/>
 </div>
 
 > **Figure 2 | Where discordant calls fall.**
@@ -125,7 +87,7 @@ of the two replicates.
 ## Problem 2: One package from import to export
 
 <div align="center">
-<img src="man/figures/fig3_qc_overview.png" width="700" alt="From data to annotated transmission pairs"/>
+<img src="man/figures/fig3_qc_overview.png" width="100%" alt="From data to annotated transmission pairs"/>
 </div>
 
 > **Figure 3 | From raw data to annotated transmission pairs.**
@@ -155,7 +117,7 @@ of the two replicates.
 ## Problem 3: Longitudinal tracking needs infrastructure
 
 <div align="center">
-<img src="man/figures/fig4_diversity_landscape.png" width="700" alt="Longitudinal within-host dynamics"/>
+<img src="man/figures/fig4_diversity_landscape.png" width="100%" alt="Longitudinal within-host dynamics"/>
 </div>
 
 > **Figure 4 | Within-host dynamics across sampling days.**
@@ -186,7 +148,7 @@ of the two replicates.
 ## Evolutionary summaries from the same flagged data
 
 <div align="center">
-<img src="man/figures/fig5_evolutionary_analysis.png" width="700" alt="Population-genetic summaries"/>
+<img src="man/figures/fig5_evolutionary_analysis.png" width="100%" alt="Population-genetic summaries"/>
 </div>
 
 > **Figure 5 | Population-genetic summaries of the flagged data.**
@@ -228,7 +190,7 @@ of the two replicates.
 ## Problem 4: QC should remove noise, not signal
 
 <div align="center">
-<img src="man/figures/fig6_consensus_validation.png" width="700" alt="What replicate QC changes"/>
+<img src="man/figures/fig6_consensus_validation.png" width="100%" alt="What replicate QC changes"/>
 </div>
 
 > **Figure 6 | What replicate QC changes.**
@@ -253,6 +215,43 @@ of the two replicates.
 > tolerance on a difference whose sampling spread grows with frequency, so the
 > two groups would differ in shape to some degree even if every call were
 > genuine.
+
+---
+
+## Data sources
+
+All figures use real, publicly available data:
+
+| Source | Data | Role |
+|---------|-----------|------|
+| **Bendall *et al.* (2023)** *Nat. Commun.* 14:272 | {{data::::iSNV calls::%d}} iSNVs, {{data::::samples::%d}} samples, duplicate sequencing, {{data::::transmission pairs in metadata::%d}} donor-recipient pairs (a pair of people is listed once for each direction where the study's table gives both) | QC, diversity, transmission, population genetics (Figs 1--3, 5--6) |
+| **Farjo *et al.* (2024)** *J. Virol.* 98:e01618-23 | Participant 432870: {{fig4::::saliva samples in the source data::%d}} daily saliva samples; the {{fig4::::samples analysed (mean coverage >= 1000x)::%d}} that the study analysed (mean coverage of at least 1,000x; days {{fig4::::days of infection analysed::%s}}) are used | Longitudinal within-host evolution (Fig 4) |
+| **NCBI RefSeq** NC_045512.2 | SARS-CoV-2 gene annotation (GFF3) and reference sequence (FASTA) | `annotateGenes()` (Fig 3b); `annotateCodonChange()`, through `VariantAnnotation::predictCoding()`, and the site counts of `pNpSWithinHost()` (Fig 5b) |
+
+Four files from the Bendall *et al.* call table ship inside the package,
+in `inst/extdata`: both technical replicates of the donor and of the
+recipient of household HH6, four of the study's 159 calls, which the
+vignette and the tests use as real data. The study's repository states no
+licence, so they are reproduced as a short excerpt attributed to the
+paper and to the repository, and anyone wanting the data for their own
+work should take them from the source. The Farjo *et al.* files used for
+Figure 4 are kept only in the repository, not in the package, and come
+from a repository released under the MIT licence, whose notice is kept
+with them in `inst/scripts/real_data/LICENSE-BrookeLab.txt`. For the
+two NCBI RefSeq files, NCBI states that it places no restrictions on the
+use or distribution of the data in its molecular databases
+(<https://www.ncbi.nlm.nih.gov/home/about/policies/>, accessed
+28 November 2026). `inst/scripts/README.md` gives the provenance of
+every shipped file.
+
+All figures were made with {{session::::R version::%s}} by
+`inst/scripts/generate_readme_figures.R`, which also writes every number
+quoted in this README to `inst/scripts/readme_values/readme_figure_values.csv`;
+the captions are filled from
+that file by `inst/scripts/fill_readme.R`, which refuses to write a caption
+for a figure that run did not produce. No data were simulated. Frequencies
+are those of replicate 1 throughout, except in Figure 2, which bins the mean
+of the two replicates.
 
 ---
 

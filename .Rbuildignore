@@ -34,3 +34,4 @@
 ^inst/scripts/concordance_benchmark$
 ^\.mailmap$
 ^LICENSE\.md$
+^pkgdown$

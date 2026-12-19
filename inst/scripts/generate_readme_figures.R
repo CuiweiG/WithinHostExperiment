@@ -88,30 +88,37 @@ record <- function(figure, panel, quantity, value) {
     invisible(value)
 }
 
-## Okabe-Ito colours
-pal <- list(blue = "#0072B2", vermillion = "#D55E00", green = "#009E73",
-            orange = "#E69F00", skyblue = "#56B4E9", purple = "#CC79A7",
-            grey = "#999999", black = "#000000")
+## Okabe-Ito colour-blind-safe palette, applied by position. A category
+## keeps its colour in every figure: concordant calls, calls kept by QC and
+## values after QC green (3); discordant calls and calls removed by QC
+## vermilion (6); naive values orange (1); a single series blue (5).
+okabe_ito <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442",
+               "#0072B2", "#D55E00", "#CC79A7", "#000000")
+ref_grey <- "#999999"
+## True minus signs, in tick labels and in numbers written into a panel
+minus_labels <- scales::label_number(style_negative = "minus")
+num <- function(x, digits = 2) sub("^-", "\u2212", formatC(x, format = "f", digits = digits))
 
-theme_pub <- function(bs = 10) {
-    theme_classic(base_size = bs, base_family = "sans") +
-        theme(axis.title = element_text(size = bs, colour = "black"),
-              axis.text = element_text(size = bs - 1, colour = "black"),
-              axis.line = element_line(linewidth = 0.5, colour = "black"),
-              axis.ticks = element_line(linewidth = 0.35, colour = "black"),
-              axis.ticks.length = unit(2.5, "pt"),
-              legend.title = element_text(size = bs - 1, face = "bold"),
-              legend.text = element_text(size = bs - 1),
-              legend.key.size = unit(10, "pt"),
+## Every text element at 7 pt or more at the printed width, 180 mm for the
+## figures across two columns and 88 mm for Figure 2
+theme_pub <- function(bs = 7) {
+    theme_minimal(base_size = bs, base_family = "sans") +
+        theme(text = element_text(colour = "black"),
+              axis.title = element_text(size = bs + 0.5),
+              axis.text = element_text(size = bs, colour = "grey15"),
+              axis.line = element_line(linewidth = 0.35, colour = "grey30"),
+              axis.ticks = element_line(linewidth = 0.3, colour = "grey30"),
+              axis.ticks.length = unit(2, "pt"),
+              panel.grid.minor = element_blank(),
+              panel.grid.major = element_line(linewidth = 0.25, colour = "grey90"),
+              legend.title = element_text(size = bs, face = "bold"),
+              legend.text = element_text(size = bs),
+              legend.key.size = unit(3, "mm"),
               legend.background = element_blank(),
-              panel.background = element_rect(fill = "white", colour = NA),
-              panel.grid = element_blank(),
-              strip.background = element_blank(),
               strip.text = element_text(size = bs, face = "bold"),
               plot.background = element_rect(fill = "white", colour = NA),
-              plot.margin = margin(6, 10, 6, 6),
-              plot.tag = element_text(size = bs + 3, face = "bold",
-                                      colour = "black"))
+              plot.margin = margin(4, 6, 4, 4),
+              plot.tag = element_text(size = bs + 2, face = "bold"))
 }
 inside <- function(x, y, hjust = x, vjust = y) {
     theme(legend.position = "inside",
@@ -126,12 +133,15 @@ p_label <- function(p) {
     else sprintf("= %.3f", p)
 }
 saved_figures <- character()
-save_figure <- function(plot, name, width, height) {
+## The double-column figures are drawn 5.91 in (150 mm) wide and saved at
+## 360 dpi, so each PNG keeps its pixel width while the text stays readable
+## at the width a README is shown
+save_figure <- function(plot, name, width, height, dpi = 300) {
     png_file <- file.path(FIGDIR, paste0(name, ".png"))
     ## grDevices::png rather than ggsave()'s default, which switches to
     ## ragg whenever ragg is installed and so changes every figure's bytes
     ## with the library rather than with the data
-    ggsave(png_file, plot, width = width, height = height, dpi = 300,
+    ggsave(png_file, plot, width = width, height = height, dpi = dpi,
            bg = "white", device = grDevices::png)
     ggsave(file.path(OUT, paste0(name, ".pdf")), plot, width = width,
            height = height, device = grDevices::cairo_pdf)
@@ -220,36 +230,38 @@ rep_df <- data.frame(r1 = vars$ALT_FREQ_1 * 100, r2 = vars$ALT_FREQ_2 * 100,
                      status = factor(ifelse(vars$concordant, "Concordant", "Discordant"),
                                      levels = c("Concordant", "Discordant")))
 p1a <- ggplot(rep_df, aes(r1, r2, fill = status)) +
-    geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = pal$grey, linewidth = 0.4) +
-    geom_point(shape = 21, size = 2.2, stroke = 0.3, alpha = 0.85, colour = "white") +
+    geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = ref_grey, linewidth = 0.3) +
+    geom_point(shape = 21, size = 1.5, stroke = 0.2, alpha = 0.85, colour = "white") +
     annotate("text", x = 97, y = 5, hjust = 1, vjust = 0,
-             label = sprintf("R² = %.3f", r2), size = 3.2) +
-    scale_fill_manual(name = NULL, values = c(Concordant = pal$green, Discordant = pal$vermillion),
-                      labels = c(sprintf("Concordant (n = %d)", n_conc),
-                                 sprintf("Discordant (n = %d)", n_disc))) +
+             label = sprintf("R² = %.3f", r2), size = 7 / .pt) +
+    ## the two classes are named in their own colours in the empty corner above
+    ## the diagonal, which keeps the key next to the points it describes
+    annotate("text", x = 0, y = c(100, 89), hjust = 0, vjust = 1, size = 7 / .pt,
+             colour = okabe_ito[c(3, 6)],
+             label = c(sprintf("Concordant (n = %d)", n_conc),
+                       sprintf("Discordant (n = %d)", n_disc))) +
+    scale_fill_manual(values = okabe_ito[c(3, 6)], guide = "none") +
     scale_x_continuous("Replicate 1 frequency (%)", limits = c(0, 100), breaks = seq(0, 100, 25)) +
     scale_y_continuous("Replicate 2 frequency (%)", limits = c(0, 100), breaks = seq(0, 100, 25)) +
-    coord_equal() + labs(tag = "a") +
-    guides(fill = guide_legend(override.aes = list(size = 3, alpha = 1))) +
-    theme_pub(10) + inside(0.35, 0.98, 0, 1) +
-    theme(legend.background = element_rect(fill = alpha("white", 0.92), colour = NA))
+    coord_equal() +
+    theme_pub()
 
 pi_long <- data.frame(sample = rep(div$sample, each = 2L), x = rep(c(1, 2), times = n_samples),
                       pi = c(rbind(div$pi_naive, div$pi_qc)),
                       condition = rep(c("Naive", "QC"), times = n_samples))
 p1b <- ggplot(pi_long, aes(x = x, y = pi)) +
-    geom_line(aes(group = sample), colour = "grey60", linewidth = 0.4, alpha = 0.45) +
-    geom_point(aes(colour = condition), size = 1.8, alpha = 0.85, shape = 16,
+    geom_line(aes(group = sample), colour = "grey60", linewidth = 0.3, alpha = 0.45) +
+    geom_point(aes(colour = condition), size = 1.2, alpha = 0.85, shape = 16,
                position = position_jitter(width = 0.06, height = 0, seed = 42)) +
-    annotate("point", x = c(1, 2), y = c(med_naive, med_qc), shape = 18, size = 5.5, colour = pal$black) +
-    annotate("text", x = 1.55, y = max(div$pi_naive) * 0.98, hjust = 0.5, vjust = 1,
-             size = 2.8, lineheight = 1.2,
+    annotate("point", x = c(1, 2), y = c(med_naive, med_qc), shape = 18, size = 3.5, colour = okabe_ito[8]) +
+    annotate("text", x = 2.55, y = max(div$pi_naive) * 1.22, hjust = 1, vjust = 1,
+             size = 7 / .pt, lineheight = 1.1,
              label = sprintf("%d of %d samples lower\n(median fall %.0f%%)",
                              n_pi_lowered, n_samples, med_pct_drop)) +
-    scale_colour_manual(values = c(Naive = pal$orange, QC = pal$green), guide = "none") +
+    scale_colour_manual(values = okabe_ito[c(1, 3)], guide = "none") +
     scale_x_continuous(NULL, breaks = c(1, 2), labels = c("Naive", "QC"), limits = c(0.55, 2.55)) +
-    scale_y_continuous(expression(pi ~ "(" * 10^{-4} * ")"), expand = expansion(mult = c(0.03, 0.06))) +
-    labs(tag = "b") + theme_pub(10)
+    scale_y_continuous(expression(pi ~ "(" * 10^{-4} * ")"), expand = expansion(mult = c(0.03, 0.03))) +
+    theme_pub() + theme(panel.grid.major.x = element_blank())
 
 thresholds <- seq(0, 0.20, by = 0.01)
 median_pi_by_threshold <- vapply(thresholds, function(t) {
@@ -259,14 +271,17 @@ median_pi_by_threshold <- vapply(thresholds, function(t) {
 }, numeric(1))
 thr_df <- data.frame(t = thresholds * 100, pi = median_pi_by_threshold)
 p1c <- ggplot(thr_df, aes(t, pi)) +
-    geom_ribbon(aes(ymin = 0, ymax = pi), fill = pal$blue, alpha = 0.20) +
-    geom_line(colour = pal$blue, linewidth = 0.9) + geom_point(size = 1.5, colour = pal$blue) +
-    geom_vline(xintercept = c(2, 5), linetype = "dashed", colour = c(pal$vermillion, pal$orange), linewidth = 0.45) +
-    scale_x_continuous("Concordance threshold", breaks = seq(0, 20, 5),
+    geom_ribbon(aes(ymin = 0, ymax = pi), fill = okabe_ito[5], alpha = 0.18) +
+    geom_line(colour = okabe_ito[5], linewidth = 0.6) + geom_point(size = 1.1, colour = okabe_ito[5]) +
+    geom_vline(xintercept = c(2, 5), linetype = "dashed", colour = "grey35", linewidth = 0.35) +
+    scale_x_continuous("Threshold (percentage points)", breaks = seq(0, 20, 5),
                        expand = expansion(mult = c(0.01, 0.03))) +
     scale_y_continuous(expression("Median" ~ pi ~ "(" * 10^{-4} * ")"), expand = expansion(mult = c(0.02, 0.10))) +
-    labs(tag = "c") + theme_pub(10)
-save_figure((p1a | p1b | p1c), "fig1_replicate_qc", 7.5, 3.1)
+    theme_pub()
+fig1_number_map <- c(a = "replicate frequencies", b = "pi before and after QC",
+                     c = "pi against the concordance threshold")
+save_figure((p1a | p1b | p1c) + plot_annotation(tag_levels = "a"),
+            "fig1_replicate_qc", 5.91, 2.05, dpi = 360)
 
 ## ================================================================
 ## Figure 2: frequency spectrum
@@ -281,17 +296,15 @@ record("fig2", "", "percentage of discordant calls below 10%", 100 * mean(vars$m
 record("fig2", "", "percentage of concordant calls below 10%", 100 * mean(vars$mean_freq[vars$concordant] < 0.10))
 p2 <- ggplot(vars, aes(x = mean_freq * 100, fill = status)) +
     geom_histogram(binwidth = 2.5, colour = "white", linewidth = 0.2, alpha = 0.90, boundary = 0) +
-    geom_vline(xintercept = 3, linetype = "dashed", colour = pal$black, linewidth = 0.55) +
-    annotate("text", x = 4.5, y = Inf, hjust = 0, vjust = 1.6, label = "3%", size = 3.2) +
-    scale_fill_manual(name = NULL, values = c(Concordant = pal$blue, Discordant = pal$vermillion),
+    geom_vline(xintercept = 3, linetype = "dashed", colour = okabe_ito[8], linewidth = 0.4) +
+    annotate("text", x = 4.5, y = Inf, hjust = 0, vjust = 1.6, label = "3%", size = 7 / .pt) +
+    scale_fill_manual(name = NULL, values = okabe_ito[c(3, 6)],
                       labels = c(sprintf("Concordant (n = %d)", n_conc), sprintf("Discordant (n = %d)", n_disc))) +
     scale_x_continuous("Alternative allele frequency (%)", breaks = seq(0, 100, 20),
                        expand = expansion(mult = c(0.01, 0.02))) +
     scale_y_continuous("iSNVs", expand = expansion(mult = c(0, 0.10))) +
-    labs(caption = sprintf("n = %d calls | %d variants | %d samples", n_isnv, n_sites, n_samples)) +
-    theme_pub(10) + inside(0.98, 0.98) +
-    theme(plot.caption = element_text(size = 7, colour = "grey40", margin = margin(t = 4)))
-save_figure(p2, "fig2_frequency_spectrum", 4.2, 3.2)
+    theme_pub() + inside(0.98, 0.98)
+save_figure(p2, "fig2_frequency_spectrum", 3.46, 2.6)
 
 ## ================================================================
 ## Figure 3: depth, annotation, transmission
@@ -299,12 +312,12 @@ save_figure(p2, "fig2_frequency_spectrum", 4.2, 3.2)
 record("fig3", "a", "samples with depth", length(depth_by_sample))
 record("fig3", "a", "median mean read depth", median_depth)
 p3a <- ggplot(data.frame(d = as.numeric(depth_by_sample)), aes(x = d)) +
-    geom_histogram(fill = pal$orange, colour = "white", linewidth = 0.2, binwidth = 300, alpha = 0.90, boundary = 0) +
-    geom_vline(xintercept = median_depth, linetype = "dashed", colour = pal$black, linewidth = 0.5) +
-    annotate("text", x = median_depth + 200, y = Inf, hjust = 0, vjust = 1.8, size = 3.0, lineheight = 1.15,
-             label = sprintf("median\n%s×", format(round(median_depth), big.mark = ","))) +
+    geom_histogram(fill = okabe_ito[5], colour = "white", linewidth = 0.2, binwidth = 300, alpha = 0.90, boundary = 0) +
+    geom_vline(xintercept = median_depth, linetype = "dashed", colour = okabe_ito[8], linewidth = 0.4) +
+    annotate("text", x = median_depth + 200, y = Inf, hjust = 0, vjust = 1.5, size = 7 / .pt,
+             label = sprintf("median %s×", format(round(median_depth), big.mark = ","))) +
     scale_x_continuous("Mean read depth", labels = scales::label_comma(), expand = expansion(mult = c(0.01, 0.05))) +
-    scale_y_continuous("Samples", expand = expansion(mult = c(0, 0.15))) + labs(tag = "a") + theme_pub(10)
+    scale_y_continuous("Samples", expand = expansion(mult = c(0, 0.30))) + theme_pub()
 
 
 gr_conc <- GRanges(SEQNAME, IRanges::IRanges(concordant$POS, width = 1))
@@ -324,10 +337,10 @@ gene_table <- as.data.frame(table(Gene = gene_of_site), stringsAsFactors = FALSE
 gene_table <- gene_table[order(gene_table$Freq, decreasing = TRUE), ]
 gene_table$Gene <- factor(gene_table$Gene, levels = rev(gene_table$Gene))
 p3b <- ggplot(gene_table, aes(y = Gene, x = Freq)) +
-    geom_col(fill = pal$blue, colour = "white", linewidth = 0.2, alpha = 0.90) +
-    geom_text(aes(label = Freq), hjust = -0.25, size = 3.1) +
+    geom_col(fill = okabe_ito[5], colour = "white", linewidth = 0.2, alpha = 0.90) +
+    geom_text(aes(label = Freq), hjust = -0.25, size = 7 / .pt) +
     scale_x_continuous("Concordant iSNVs", expand = expansion(mult = c(0, 0.22))) +
-    labs(y = NULL, tag = "b") + theme_pub(10) + theme(axis.text.y = element_text(size = 9))
+    labs(y = NULL) + theme_pub() + theme(panel.grid.major.y = element_blank())
 
 pair_df <- merge(pairs[pairs$Transmission_indiv == "A", c("sample", "pair_id")],
                  pairs[pairs$Transmission_indiv == "B", c("sample", "pair_id")],
@@ -364,18 +377,21 @@ n_lost <- sum(!loll$detected)
 record("fig3", "c", "example pair", example_pair)
 record("fig3", "c", "donor iSNVs in the example pair", nrow(loll))
 record("fig3", "c", "donor iSNVs not detected in the recipient", n_lost)
-p3c <- ggplot(loll, aes(y = label, x = donor_freq, fill = detected)) +
+## Legend entries only for the outcomes the pair shows; the limits keep each
+## colour tied to its outcome whichever of them are present
+c3_present <- intersect(c("FALSE", "TRUE"), as.character(loll$detected))
+c3_labels <- c("No iSNV in recipient", "iSNV in recipient")[match(c3_present, c("FALSE", "TRUE"))]
+p3c <- ggplot(loll, aes(y = label, x = donor_freq,
+                        fill = factor(detected, levels = c(FALSE, TRUE)))) +
     geom_col(width = 0.6, alpha = 0.90) +
-    geom_text(aes(label = sprintf("%.1f%%", donor_freq)), hjust = -0.15, size = 2.8) +
-    scale_fill_manual(name = NULL, values = c("TRUE" = pal$green, "FALSE" = pal$vermillion),
-                      labels = c("TRUE" = "iSNV in recipient", "FALSE" = "No iSNV in recipient")) +
+    geom_text(aes(label = sprintf("%.1f%%", donor_freq)), hjust = -0.15, size = 7 / .pt) +
+    scale_fill_manual(name = NULL, values = okabe_ito[c(6, 3)],
+                      limits = c("FALSE", "TRUE"), breaks = c3_present,
+                      labels = c3_labels) +
     scale_x_continuous("Donor frequency (%)", expand = expansion(mult = c(0, 0.30))) +
-    labs(y = NULL, tag = "c",
-         subtitle = sprintf("Pair %s: %d of %d without a recipient iSNV",
-                            example_pair, n_lost, nrow(loll))) +
-    theme_pub(10) + inside(0.98, 0.02) +
-    theme(axis.text.y = element_text(size = 8),
-          plot.subtitle = element_text(size = 8.5, colour = "black"))
+    labs(y = NULL) +
+    theme_pub() + inside(0.98, 0.02) +
+    theme(panel.grid.major.y = element_blank())
 
 ## Recipient calls come from the iSNV table (frequencies 2-98%), so a donor
 ## variant that became fixed in the recipient is also counted as not shared.
@@ -404,14 +420,19 @@ share_long <- rbind(data.frame(rank = sharing$rank, count = sharing$shared, type
 share_long$type <- factor(share_long$type, levels = c("No iSNV in recipient", "iSNV in recipient"))
 p3d <- ggplot(share_long, aes(x = rank, y = count, fill = type)) +
     geom_col(width = 0.7, alpha = 0.90) +
-    scale_fill_manual(name = NULL, values = c("No iSNV in recipient" = pal$vermillion,
-                                              "iSNV in recipient" = pal$green)) +
-    annotate("text", x = nrow(sharing) * 0.95, y = Inf, hjust = 1, vjust = 1.5, size = 3.0, lineheight = 1.2,
+    scale_fill_manual(name = NULL, values = okabe_ito[c(6, 3)], drop = FALSE) +
+    annotate("text", x = nrow(sharing) * 0.95, y = Inf, hjust = 1, vjust = 1.5, size = 7 / .pt, lineheight = 1.1,
              label = sprintf("%d/%d (%.0f%%)\nshare none", n_zero, nrow(sharing), 100 * n_zero / nrow(sharing))) +
     scale_x_continuous("Transmission pair", expand = expansion(mult = c(0.01, 0.01))) +
     scale_y_continuous("Donor iSNVs", expand = expansion(mult = c(0, 0.12))) +
-    labs(tag = "d") + theme_pub(10) + inside(0.02, 0.98)
-save_figure((p3a + p3b) / (p3c + p3d), "fig3_qc_overview", 7.0, 5.8)
+    theme_pub() + inside(0.98, 0.70, 1, 1) + theme(panel.grid.major.x = element_blank())
+fig3_number_map <- c(a = "read depth", b = "iSNVs by gene", c = "example pair",
+                     d = "donor iSNVs shared by pair")
+## free() keeps the title of panel a next to its own axis rather than
+## aligned with the longer labels of panel c
+save_figure((free(p3a, type = "label", side = "l") + p3b) / (p3c + p3d) +
+                plot_annotation(tag_levels = "a"),
+            "fig3_qc_overview", 5.91, 4.5, dpi = 360)
 
 ## ================================================================
 ## Figure 4: longitudinal sampling (Farjo et al. 2024)
@@ -455,15 +476,16 @@ record("fig4", "a", "day of peak iSNV count", peak)
 record("fig4", "a", "day of maximum pi", div_f$timepoint[which.max(div_f$pi_e4)])
 scale_factor <- max(div_f$richness) / max(div_f$pi_e4)
 p4a <- ggplot(div_f, aes(x = timepoint)) +
-    geom_col(aes(y = richness), fill = pal$skyblue, alpha = 0.50, width = 0.6) +
-    geom_line(aes(y = pi_e4 * scale_factor), colour = pal$vermillion, linewidth = 1.0) +
-    geom_point(aes(y = pi_e4 * scale_factor), colour = pal$vermillion, size = 2.5) +
+    geom_col(aes(y = richness), fill = okabe_ito[2], alpha = 0.60, width = 0.6) +
+    geom_line(aes(y = pi_e4 * scale_factor), colour = okabe_ito[6], linewidth = 0.6) +
+    geom_point(aes(y = pi_e4 * scale_factor), colour = okabe_ito[6], size = 1.6) +
     scale_y_continuous("QC-passed iSNVs (bars)",
                        sec.axis = sec_axis(~ . / scale_factor, name = expression(pi ~ "(" * 10^{-4} * ", line)")),
                        expand = expansion(mult = c(0, 0.08))) +
-    scale_x_continuous("Day of infection", breaks = days) + labs(tag = "a") + theme_pub(10) +
-    theme(axis.title.y.right = element_text(colour = pal$vermillion),
-          axis.text.y.right = element_text(colour = pal$vermillion))
+    scale_x_continuous("Day of infection", breaks = days) + theme_pub() +
+    theme(panel.grid.major.x = element_blank(),
+          axis.title.y.right = element_text(colour = okabe_ito[6]),
+          axis.text.y.right = element_text(colour = okabe_ito[6]))
 
 traj <- as.data.frame(trackFrequency(whe_f, hostCol = "host_id", timeCol = "timepoint"))
 freq_range <- tapply(traj$frequency, traj$variant_key, function(x) diff(range(x)))
@@ -471,12 +493,13 @@ top10 <- names(sort(freq_range, decreasing = TRUE))[seq_len(min(10L, length(freq
 record("fig4", "b", "variants with trajectories shown", length(top10))
 p4b <- ggplot(traj[traj$variant_key %in% top10, ],
               aes(x = timepoint, y = frequency * 100, colour = variant_key, group = variant_key)) +
-    geom_line(linewidth = 0.7, alpha = 0.80) + geom_point(size = 1.5, alpha = 0.90) +
-    geom_hline(yintercept = 3, linetype = "dotted", colour = pal$grey, linewidth = 0.3) +
-    scale_colour_manual(values = rep(unname(unlist(pal[c("blue", "vermillion", "green", "orange", "skyblue", "purple", "black", "grey")])), 2L)) +
+    geom_line(linewidth = 0.5, alpha = 0.80) + geom_point(size = 1.1, alpha = 0.90) +
+    geom_hline(yintercept = 3, linetype = "dotted", colour = ref_grey, linewidth = 0.3) +
+    ## yellow, the fourth Okabe-Ito colour, is too faint for a line on white
+    scale_colour_manual(values = rep(c(okabe_ito[c(5, 6, 3, 1, 2, 7, 8)], ref_grey), 2L)) +
     scale_x_continuous("Day of infection", breaks = days) +
     scale_y_continuous("Alternative allele frequency (%)", limits = c(0, 100)) +
-    labs(colour = NULL, tag = "b") + theme_pub(10) + theme(legend.position = "none")
+    labs(colour = NULL) + theme_pub() + theme(legend.position = "none")
 
 key_tp <- unique(c(days[1L], peak, days[n_tp]))
 record("fig4", "c", "days shown", paste(key_tp, collapse = ", "))
@@ -491,10 +514,10 @@ sfs_df <- do.call(rbind, lapply(seq_along(key_tp), function(k) {
 sfs_df$tp <- factor(sfs_df$tp, levels = unique(sfs_df$tp))
 p4c <- ggplot(sfs_df, aes(x = freq, y = prop, fill = tp)) +
     geom_col(position = "dodge", alpha = 0.85, colour = "white", linewidth = 0.15) +
-    scale_fill_manual(name = NULL, values = c(pal$skyblue, pal$vermillion, pal$green)[seq_along(key_tp)]) +
+    scale_fill_manual(name = NULL, values = okabe_ito[c(2, 6, 3)][seq_along(key_tp)]) +
     scale_x_continuous("Minor allele frequency (%)") +
     scale_y_continuous("Proportion", expand = expansion(mult = c(0, 0.12))) +
-    labs(tag = "c") + theme_pub(10) + inside(0.98, 0.98)
+    theme_pub() + inside(0.98, 0.98)
 
 whe_ft <- flagTemporalInconsistency(whe_f, minTimepoints = 2L)
 temporal_class <- mcols(rowRanges(whe_ft))$temporal_class
@@ -509,11 +532,14 @@ tc_df <- data.frame(class = factor(c("Persistent\n(≥ 2 days)", "Transient\n(1 
                     count = c(n_persistent, n_transient))
 p4d <- ggplot(tc_df, aes(x = class, y = count, fill = class)) +
     geom_col(width = 0.6, alpha = 0.90) +
-    geom_text(aes(label = count), vjust = -0.3, size = 3.5, fontface = "bold") +
-    scale_fill_manual(values = c(pal$green, pal$vermillion), guide = "none") +
+    geom_text(aes(label = count), vjust = -0.3, size = 7 / .pt, fontface = "bold") +
+    scale_fill_manual(values = okabe_ito[c(3, 6)], guide = "none") +
     scale_y_continuous("Variant sites", expand = expansion(mult = c(0, 0.15))) +
-    labs(x = NULL, tag = "d") + theme_pub(10)
-save_figure((p4a + p4b) / (p4c + p4d), "fig4_diversity_landscape", 7.0, 5.8)
+    labs(x = NULL) + theme_pub() + theme(panel.grid.major.x = element_blank())
+fig4_number_map <- c(a = "richness and pi by day", b = "frequency trajectories",
+                     c = "spectra of three days", d = "persistent and transient sites")
+save_figure((p4a + p4b) / (p4c + p4d) + plot_annotation(tag_levels = "a"),
+            "fig4_diversity_landscape", 5.91, 4.5, dpi = 360)
 
 ## ================================================================
 ## Figure 5: population genetics
@@ -550,15 +576,15 @@ record("fig5", "a", "percentage resting on a single concordant call",
 record("fig5", "a", "samples with two concordant calls", sum(taj$S_qc == 2))
 record("fig5", "a", "samples with at least three concordant calls", nrow(taj_qc))
 p5a <- ggplot(taj_qc, aes(x = D_qc)) +
-    geom_histogram(bins = 15, fill = pal$blue, colour = "white", linewidth = 0.2, alpha = 0.90) +
-    geom_vline(xintercept = 0, linetype = "dashed", colour = pal$grey, linewidth = 0.5) +
-    geom_vline(xintercept = median(taj_qc$D_qc), colour = pal$vermillion, linewidth = 0.6) +
-    annotate("text", x = max(taj_qc$D_qc), y = Inf, vjust = 1.5, hjust = 1, size = 3.0, lineheight = 1.2,
-             colour = pal$vermillion,
-             label = sprintf("median = %.2f\n%.0f%% < 0", median(taj_qc$D_qc), 100 * mean(taj_qc$D_qc < 0))) +
-    scale_x_continuous("Tajima's D (n capped at 100)") +
+    geom_histogram(bins = 15, fill = okabe_ito[5], colour = "white", linewidth = 0.2, alpha = 0.90) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = ref_grey, linewidth = 0.4) +
+    geom_vline(xintercept = median(taj_qc$D_qc), colour = okabe_ito[6], linewidth = 0.5) +
+    annotate("text", x = max(taj_qc$D_qc), y = Inf, vjust = 1.5, hjust = 1, size = 7 / .pt, lineheight = 1.1,
+             colour = okabe_ito[6],
+             label = sprintf("median = %s\n%.0f%% < 0", num(median(taj_qc$D_qc)), 100 * mean(taj_qc$D_qc < 0))) +
+    scale_x_continuous("Tajima's D (n capped at 100)", labels = minus_labels) +
     scale_y_continuous("Samples", breaks = whole_breaks, expand = expansion(mult = c(0, 0.12))) +
-    labs(tag = "a") + theme_pub(10)
+    theme_pub() + theme(panel.grid.major.x = element_blank())
 
 ## b: Nei-Gojobori pN/pS, pooling the concordant iSNVs of all samples.
 ## The CDS records are grouped into one transcript per protein by their ID;
@@ -602,12 +628,12 @@ record("fig5", "b", "genes omitted (one call or no synonymous call)",
 gene_pnps <- gene_pnps[order(gene_pnps$gene_nS + gene_pnps$gene_nN, decreasing = TRUE), ]
 gene_pnps$gene <- factor(gene_pnps$gene, levels = rev(gene_pnps$gene))
 p5b <- ggplot(gene_pnps, aes(y = gene, x = gene_pNpS)) +
-    geom_col(width = 0.6, alpha = 0.90, fill = pal$vermillion) +
-    geom_vline(xintercept = 1, linetype = "dashed", colour = pal$grey, linewidth = 0.5) +
+    geom_col(width = 0.6, alpha = 0.90, fill = okabe_ito[5]) +
+    geom_vline(xintercept = 1, linetype = "dashed", colour = ref_grey, linewidth = 0.4) +
     geom_text(aes(label = sprintf("%.2f (%dN/%dS)", gene_pNpS, gene_nN, gene_nS)),
-              hjust = -0.05, size = 2.7) +
+              hjust = -0.05, size = 7 / .pt) +
     scale_x_continuous("pN/pS (Nei-Gojobori, pooled)", expand = expansion(mult = c(0, 0.45))) +
-    labs(y = NULL, tag = "b") + theme_pub(10) + theme(axis.text.y = element_text(size = 9))
+    labs(y = NULL) + theme_pub() + theme(panel.grid.major.y = element_blank())
 
 ranked <- div[order(div$pi_naive, decreasing = TRUE), ]
 ranked$rank <- seq_len(nrow(ranked))
@@ -615,14 +641,14 @@ ranked_long <- rbind(data.frame(rank = ranked$rank, pi = ranked$pi_naive, type =
                      data.frame(rank = ranked$rank, pi = ranked$pi_qc, type = "QC"))
 p5c <- ggplot(ranked_long, aes(rank, pi, colour = type)) +
     geom_segment(data = ranked, aes(x = rank, xend = rank, y = pi_qc, yend = pi_naive),
-                 colour = "grey65", linewidth = 0.5, inherit.aes = FALSE) +
-    geom_point(size = 1.5, alpha = 0.90, shape = 16) +
-    geom_hline(yintercept = c(med_naive, med_qc), linetype = "dotted", colour = c(pal$orange, pal$green), linewidth = 0.5) +
-    scale_colour_manual(name = NULL, values = c(Naive = pal$orange, QC = pal$green),
-                        guide = guide_legend(override.aes = list(size = 3))) +
+                 colour = "grey65", linewidth = 0.35, inherit.aes = FALSE) +
+    geom_point(size = 1.1, alpha = 0.90, shape = 16) +
+    geom_hline(yintercept = c(med_naive, med_qc), linetype = "dotted", colour = okabe_ito[c(1, 3)], linewidth = 0.4) +
+    scale_colour_manual(name = NULL, values = okabe_ito[c(1, 3)],
+                        guide = guide_legend(override.aes = list(size = 2))) +
     scale_x_continuous("Sample rank", expand = expansion(mult = c(0.01, 0.01))) +
     scale_y_continuous(expression(pi ~ "(" * 10^{-4} * ")"), expand = expansion(mult = c(0, 0.08))) +
-    labs(tag = "c") + theme_pub(10) + inside(0.98, 0.98)
+    theme_pub() + inside(0.98, 0.98)
 
 pooled_whe <- function(df, id) {
     gr <- GRanges(SEQNAME, IRanges::IRanges(df$POS, width = 1))
@@ -649,11 +675,14 @@ sfs5 <- rbind(sfs_frame(sfs_naive, sprintf("Naive (n = %d)", sfs_naive@nSites)),
 sfs5$label <- factor(sfs5$label, levels = unique(sfs5$label))
 p5d <- ggplot(sfs5, aes(x = freq, y = count, fill = label)) +
     geom_col(position = "dodge", alpha = 0.85, width = 2.0, colour = "white", linewidth = 0.15) +
-    scale_fill_manual(name = NULL, values = c(pal$orange, pal$green, pal$blue)) +
+    scale_fill_manual(name = NULL, values = okabe_ito[c(1, 3, 5)]) +
     scale_x_continuous("Minor allele frequency (%)") +
     scale_y_continuous("iSNVs", expand = expansion(mult = c(0, 0.12))) +
-    labs(tag = "d") + theme_pub(10) + inside(0.98, 0.98) + theme(legend.text = element_text(size = 7.5))
-save_figure((p5a + p5b) / (p5c + p5d), "fig5_evolutionary_analysis", 7.5, 5.8)
+    theme_pub() + inside(0.98, 0.98) + theme(panel.grid.major.x = element_blank())
+fig5_number_map <- c(a = "Tajima's D", b = "pN/pS by gene", c = "pi by sample rank",
+                     d = "pooled spectra")
+save_figure((p5a + p5b) / (p5c + p5d) + plot_annotation(tag_levels = "a"),
+            "fig5_evolutionary_analysis", 5.91, 4.5, dpi = 360)
 
 ## ================================================================
 ## Figure 6: effect of QC on Tajima's D and the SFS
@@ -696,25 +725,31 @@ record("fig6", "a", "95% CI upper, altered samples", d_changed_ci[2])
 d_long <- rbind(data.frame(D = taj_pair$D_naive, condition = "Naive"),
                 data.frame(D = taj_pair$D_qc, condition = "QC"))
 d_long$condition <- factor(d_long$condition, levels = c("Naive", "QC"))
-p6a <- ggplot(d_long, aes(x = D, fill = condition)) +
-    geom_histogram(bins = 14, colour = "white", linewidth = 0.2, alpha = 0.55, position = "identity") +
-    geom_vline(xintercept = 0, linetype = "dashed", colour = pal$grey, linewidth = 0.4) +
-    scale_fill_manual(name = NULL, values = c(Naive = pal$orange, QC = pal$green)) +
-    annotate("text", x = max(d_long$D), y = Inf, hjust = 1, vjust = 1.5, size = 3.0,
+## QC filled and naive drawn as an outline over it, so that a bin where the
+## two agree reads as one bar rather than as a blend of two colours
+p6a <- ggplot(d_long, aes(x = D, fill = condition, colour = condition)) +
+    geom_histogram(data = d_long[d_long$condition == "QC", ], bins = 14,
+                   linewidth = 0.2, alpha = 0.85, position = "identity") +
+    geom_histogram(data = d_long[d_long$condition == "Naive", ], bins = 14,
+                   linewidth = 0.5, position = "identity") +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = ref_grey, linewidth = 0.4) +
+    scale_fill_manual(name = NULL, values = c(NA, okabe_ito[3]), drop = FALSE) +
+    scale_colour_manual(name = NULL, values = c(okabe_ito[1], "white"), drop = FALSE) +
+    annotate("text", x = max(d_long$D), y = Inf, hjust = 1, vjust = 1.5, size = 7 / .pt,
              label = if (length(d_changed) && all(is.finite(d_changed_ci))) {
-                 sprintf("%d of %d samples changed\nmedian change %.2f\n(95%% CI %.2f to %.2f)",
-                         length(d_changed), nrow(taj_pair), median(d_changed),
-                         d_changed_ci[1], d_changed_ci[2])
+                 sprintf("%d of %d samples changed\nmedian change %s\n(95%% CI %s to %s)",
+                         length(d_changed), nrow(taj_pair), num(median(d_changed)),
+                         num(d_changed_ci[1]), num(d_changed_ci[2]))
              } else if (length(d_changed)) {
                  ## order statistics give no 95% interval below six values
-                 sprintf("%d of %d samples changed\nmedian change %.2f\n(too few for a 95%% CI)",
-                         length(d_changed), nrow(taj_pair), median(d_changed))
+                 sprintf("%d of %d samples changed\nmedian change %s\n(too few for a 95%% CI)",
+                         length(d_changed), nrow(taj_pair), num(median(d_changed)))
              } else {
                  sprintf("no sample of %d changed", nrow(taj_pair))
              }) +
-    scale_x_continuous("Tajima's D") +
+    scale_x_continuous("Tajima's D", labels = minus_labels) +
     scale_y_continuous("Samples", breaks = whole_breaks, expand = expansion(mult = c(0, 0.15))) +
-    labs(tag = "a") + theme_pub(10) + inside(0.02, 0.98)
+    theme_pub() + inside(0.98, 0.62, 1, 1) + theme(panel.grid.major.x = element_blank())
 
 ## The QC spectrum is built from a subset of the naive calls, so the two are
 ## not independent samples and a homogeneity test between them is invalid.
@@ -742,16 +777,19 @@ prop_df <- rbind(data.frame(freq = bin_mid, prop = comparison$proportions1, labe
 prop_df$label <- factor(prop_df$label, levels = c("Kept by QC", "Removed by QC"))
 p6b <- ggplot(prop_df, aes(x = freq, y = prop, fill = label)) +
     geom_col(position = "dodge", alpha = 0.80, colour = "white", linewidth = 0.15) +
-    scale_fill_manual(name = NULL, values = c(`Kept by QC` = pal$green, `Removed by QC` = pal$vermillion)) +
-    annotate("label", x = 33, y = max(prop_df$prop) * 0.52, size = 3.2, lineheight = 1.3,
-             fill = alpha("white", 0.90), label.padding = unit(4, "pt"),
+    scale_fill_manual(name = NULL, values = okabe_ito[c(3, 6)]) +
+    annotate("label", x = 33, y = max(prop_df$prop) * 0.52, size = 7 / .pt, lineheight = 1.2,
+             fill = alpha("white", 0.90), label.padding = unit(3, "pt"),
              label = sprintf("χ² = %.1f, df = %d\nMonte Carlo p %s",
                              comparison$chisq_stat, as.integer(comparison$df),
                              p_label(mc_test$p.value))) +
     scale_x_continuous("Minor allele frequency (%)") +
     scale_y_continuous("Proportion", expand = expansion(mult = c(0, 0.12))) +
-    labs(tag = "b") + theme_pub(10) + inside(0.98, 0.98, 1, 1)
-save_figure((p6a | p6b), "fig6_consensus_validation", 7.0, 3.2)
+    theme_pub() + inside(0.98, 0.98, 1, 1) + theme(panel.grid.major.x = element_blank())
+fig6_number_map <- c(a = "Tajima's D before and after QC", b = "spectra of kept and removed calls")
+save_figure((p6a | p6b) + plot_layout(widths = c(1.25, 1)) +
+                plot_annotation(tag_levels = "a"),
+            "fig6_consensus_validation", 5.91, 2.5, dpi = 360)
 
 ## The figure checksums tie README.md to the figures of this run: fill_readme.R
 ## refuses to write captions for figures it does not recognise, so a values file
