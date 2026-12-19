@@ -224,9 +224,9 @@ All figures use real, publicly available data:
 
 | Source | Data | Role |
 |---------|-----------|------|
-| **Bendall *et al.* (2023)** *Nat. Commun.* 14:272 | {{data::::iSNV calls::%d}} iSNVs, {{data::::samples::%d}} samples, duplicate sequencing, {{data::::transmission pairs in metadata::%d}} donor-recipient pairs (a pair of people is listed once for each direction where the study's table gives both) | QC, diversity, transmission, population genetics (Figs 1--3, 5--6) |
-| **Farjo *et al.* (2024)** *J. Virol.* 98:e01618-23 | Participant 432870: {{fig4::::saliva samples in the source data::%d}} daily saliva samples; the {{fig4::::samples analysed (mean coverage >= 1000x)::%d}} that the study analysed (mean coverage of at least 1,000x; days {{fig4::::days of infection analysed::%s}}) are used | Longitudinal within-host evolution (Fig 4) |
-| **NCBI RefSeq** NC_045512.2 | SARS-CoV-2 gene annotation (GFF3) and reference sequence (FASTA) | `annotateGenes()` (Fig 3b); `annotateCodonChange()`, through `VariantAnnotation::predictCoding()`, and the site counts of `pNpSWithinHost()` (Fig 5b) |
+| **Bendall *et al.* (2023)** *Nat. Commun.* 14:272, doi:10.1038/s41467-023-36001-5; data from <https://github.com/lauringlab/SARS-CoV-2_VOC_transmission_bottleneck> | {{data::::iSNV calls::%d}} iSNVs, {{data::::samples::%d}} samples, duplicate sequencing, {{data::::transmission pairs in metadata::%d}} donor-recipient pairs (a pair of people is listed once for each direction where the study's table gives both) | QC, diversity, transmission, population genetics (Figs 1--3, 5--6) |
+| **Farjo *et al.* (2024)** *J. Virol.* 98:e01618-23, doi:10.1128/jvi.01618-23; data from <https://github.com/BROOKELAB/SARS-CoV-2-within-host-evolution> | Participant 432870: {{fig4::::saliva samples in the source data::%d}} daily saliva samples; the {{fig4::::samples analysed (mean coverage >= 1000x)::%d}} that the study analysed (mean coverage of at least 1,000x; days {{fig4::::days of infection analysed::%s}}) are used | Longitudinal within-host evolution (Fig 4) |
+| **NCBI RefSeq** [NC_045512.2](https://www.ncbi.nlm.nih.gov/nuccore/NC_045512.2), isolate Wuhan-Hu-1 (Wu *et al.* 2020) | SARS-CoV-2 gene annotation (GFF3) and reference sequence (FASTA) | `annotateGenes()` (Fig 3b); `annotateCodonChange()`, through `VariantAnnotation::predictCoding()`, and the site counts of `pNpSWithinHost()` (Fig 5b) |
 
 Four files from the Bendall *et al.* call table ship inside the package,
 in `inst/extdata`: both technical replicates of the donor and of the
@@ -504,54 +504,62 @@ Data files in `inst/scripts/real_data/` (GitHub only, not in installed package):
 
 - Bendall EE *et al.* (2023) Rapid transmission and tight bottlenecks
   constrain the evolution of highly transmissible SARS-CoV-2 variants.
-  *Nat. Commun.* 14:272.
+  *Nat. Commun.* 14:272. doi:10.1038/s41467-023-36001-5
 - Benjamini Y, Hochberg Y (1995) Controlling the false discovery rate: a
   practical and powerful approach to multiple testing. *J. R. Stat. Soc.
-  B* 57:289-300.
+  B* 57:289-300. doi:10.1111/j.2517-6161.1995.tb02031.x
 - Farjo M *et al.* (2024) Within-host evolutionary dynamics and
   tissue compartmentalization during acute SARS-CoV-2 infection.
-  *J. Virol.* 98:e01618-23.
+  *J. Virol.* 98:e01618-23. doi:10.1128/jvi.01618-23
 - Fu YX (1997) Statistical tests of neutrality of mutations against
   population growth, hitchhiking and background selection. *Genetics*
-  147:915-925.
+  147:915-925. doi:10.1093/genetics/147.2.915
 - Garrison E, Marth G (2012) Haplotype-based variant detection from
   short-read sequencing. arXiv:1207.3907.
+  doi:10.48550/arXiv.1207.3907
 - Gerstung M *et al.* (2012) Reliable detection of subclonal
   single-nucleotide variants in tumour cell populations. *Nat. Commun.*
-  3:811.
+  3:811. doi:10.1038/ncomms1814
 - Grubaugh ND *et al.* (2019) An amplicon-based sequencing framework for
   accurately measuring intrahost virus diversity using PrimalSeq and
-  iVar. *Genome Biol.* 20:8.
+  iVar. *Genome Biol.* 20:8. doi:10.1186/s13059-018-1618-7
 - Knyazev S *et al.* (2021) Accurate assembly of minority viral
   haplotypes from next-generation sequencing through efficient noise
-  reduction. *Nucleic Acids Res.* 49:e102.
+  reduction. *Nucleic Acids Res.* 49:e102. doi:10.1093/nar/gkab576
 - Mostefai F *et al.* (2024) Refining SARS-CoV-2 intra-host variation
   by leveraging large-scale sequencing data. *NAR Genom. Bioinform.*
-  6:lqae145.
+  6:lqae145. doi:10.1093/nargab/lqae145
 - Nei M, Gojobori T (1986) Simple methods for estimating the numbers
-  of synonymous and nonsynonymous substitutions. *Mol. Biol. Evol.*
-  3:418-426.
+  of synonymous and nonsynonymous nucleotide substitutions. *Mol. Biol.
+  Evol.* 3:418-426. doi:10.1093/oxfordjournals.molbev.a040410
 - Ramazzotti D *et al.* (2021) VERSO: a comprehensive framework for the
   inference of robust phylogenies and the quantification of intra-host
   genomic diversity of viral samples. *Patterns* 2:100212.
+  doi:10.1016/j.patter.2021.100212
 - Roder AE *et al.* (2023) Optimized quantification of intra-host
   viral diversity in SARS-CoV-2 and influenza virus sequence data.
-  *mBio* 14:e01046-23.
+  *mBio* 14:e01046-23. doi:10.1128/mbio.01046-23
 - Sobel Leonard A *et al.* (2017) Transmission bottleneck size
   estimation from pathogen deep-sequencing data, with an application to
   human influenza A virus. *J. Virol.* 91:e00171-17.
+  doi:10.1128/JVI.00171-17
 - Tajima F (1989) Statistical method for testing the neutral mutation
   hypothesis by DNA polymorphism. *Genetics* 123:585-595.
+  doi:10.1093/genetics/123.3.585
 - Wilm A *et al.* (2012) LoFreq: a sequence-quality aware,
   ultra-sensitive variant caller for uncovering cell-population
   heterogeneity from high-throughput sequencing datasets. *Nucleic Acids
-  Res.* 40:11189-11201.
+  Res.* 40:11189-11201. doi:10.1093/nar/gks918
+- Wu F *et al.* (2020) A new coronavirus associated with human
+  respiratory disease in China. *Nature* 579:265-269.
+  doi:10.1038/s41586-020-2008-3
 - Zagordi O *et al.* (2011) ShoRAH: estimating the genetic diversity of
   a mixed sample from next-generation sequencing data. *BMC
-  Bioinformatics* 12:119.
+  Bioinformatics* 12:119. doi:10.1186/1471-2105-12-119
 - Zheng B, Johnson PCD, Hughes J (2025) ViralBottleneck: an R package for
   estimating viral transmission bottlenecks from deep sequencing data
   using multiple methods. *Virus Evol.* 11:veaf071.
+  doi:10.1093/ve/veaf071
 
 ## Documentation
 
